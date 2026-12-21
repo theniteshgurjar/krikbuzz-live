@@ -1,0 +1,17 @@
+{
+  "name": "Krikbuzz Live — Match Centre",
+  "short_name": "Krikbuzz Live",
+  "description": "Real-time simulated T20 cricket match centre with offline scorecard support and grounded AI.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3F5F8",
+  "theme_color": "#0E1F2E",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

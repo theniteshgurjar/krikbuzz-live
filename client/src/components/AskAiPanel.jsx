@@ -1,5 +1,15 @@
-import { useState } from 'react';
-import { Bot, CheckCircle2, Loader2, Send, ShieldX, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Bot,
+  CheckCircle2,
+  Loader2,
+  Mic,
+  MicOff,
+  Send,
+  ShieldX,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
 import { api } from '../services/api.js';
 
 const SUGGESTED_QUESTIONS = [
@@ -16,6 +26,23 @@ export default function AskAiPanel({ matchId = 'demo' }) {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([]);
   const [error, setError] = useState('');
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
+
+  const speechSupported =
+    typeof window !== 'undefined' &&
+    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const ttsSupported = typeof window !== 'undefined' && Boolean(window.speechSynthesis);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
 
   const submitQuestion = async (rawQ) => {
     const q = rawQ.trim();
@@ -46,14 +73,71 @@ export default function AskAiPanel({ matchId = 'demo' }) {
     }
   };
 
+  const toggleVoiceInput = () => {
+    if (!speechSupported) {
+      setError('Voice input is not supported in this browser. Please type your question.');
+      return;
+    }
+
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (transcript.trim()) {
+        submitQuestion(transcript);
+      }
+    };
+    recognition.onerror = () => {
+      setError('Could not capture voice input. Please try again or type your question.');
+      setListening(false);
+    };
+    recognition.onend = () => {
+      setListening(false);
+    };
+
+    setError('');
+    recognitionRef.current = recognition;
+    setListening(true);
+    recognition.start();
+  };
+
+  const speakAnswer = (text) => {
+    if (!ttsSupported) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-IN';
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // ignore synthesis errors
+    }
+  };
+
   return (
     <div className="flex h-[calc(100dvh-290px)] min-h-[360px] max-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
-      <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
-        <h3 className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#0F172A]">
-          <Sparkles className="h-4 w-4 text-[#2563EB]" />
-          Ask the match
-        </h3>
-        <p className="text-[11px] text-[#64748B]">Grounded in stored match stats · never invents numbers</p>
+      <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+        <div>
+          <h3 className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#0F172A]">
+            <Sparkles className="h-4 w-4 text-[#2563EB]" />
+            Ask the match
+          </h3>
+          <p className="text-[11px] text-[#64748B]">Grounded stats · text or voice input</p>
+        </div>
+        {speechSupported && (
+          <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+            Voice ready
+          </span>
+        )}
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto bg-[#F8FAFC]/50 p-3">
@@ -61,7 +145,7 @@ export default function AskAiPanel({ matchId = 'demo' }) {
           <div className="space-y-3">
             <div className="flex items-start gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E40AF]">
               <Bot className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
-              <p>Tap a question or ask your own about the live score, players, overs, or partnerships.</p>
+              <p>Tap a question, type your own, or use the mic to ask about the live match.</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTED_QUESTIONS.map((q) => (
@@ -93,25 +177,38 @@ export default function AskAiPanel({ matchId = 'demo' }) {
               }`}
             >
               <p className="leading-relaxed">{m.text}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] tabular-nums">
-                {m.refused ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 font-semibold text-[#92400E]">
-                    <ShieldX className="h-3 w-3" />
-                    Refused
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#CCFBF1] px-2 py-0.5 font-semibold text-[#0F766E]">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Verified
-                  </span>
-                )}
-                {m.toolsUsed?.map((tool) => (
-                  <span key={tool} className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[#475569]">
-                    {tool}
-                  </span>
-                ))}
-                {m.asOfSeq != null && (
-                  <span className="text-[#94A3B8]">seq #{m.asOfSeq}</span>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[10px] tabular-nums">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {m.refused ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 font-semibold text-[#92400E]">
+                      <ShieldX className="h-3 w-3" />
+                      Refused
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#CCFBF1] px-2 py-0.5 font-semibold text-[#0F766E]">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Verified
+                    </span>
+                  )}
+                  {m.toolsUsed?.map((tool) => (
+                    <span key={tool} className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[#475569]">
+                      {tool}
+                    </span>
+                  ))}
+                  {m.asOfSeq != null && (
+                    <span className="text-[#94A3B8]">seq #{m.asOfSeq}</span>
+                  )}
+                </div>
+
+                {ttsSupported && (
+                  <button
+                    type="button"
+                    onClick={() => speakAnswer(m.text)}
+                    aria-label="Read answer aloud"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                  </button>
                 )}
               </div>
             </div>
@@ -149,9 +246,23 @@ export default function AskAiPanel({ matchId = 'demo' }) {
             maxLength={300}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="e.g. How many runs does Kohli have?"
+            placeholder={listening ? 'Listening…' : 'Ask e.g. Top scorer?'}
             className="min-w-0 flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:outline-none sm:text-xs"
           />
+          {speechSupported && (
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              aria-label={listening ? 'Stop voice input' : 'Ask by voice'}
+              className={`inline-flex min-h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border transition ${
+                listening
+                  ? 'border-[#DC2626] bg-[#FEF2F2] text-[#DC2626] animate-pulse'
+                  : 'border-[#CBD5E1] bg-white text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]'
+              }`}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="submit"
             disabled={loading || !question.trim()}

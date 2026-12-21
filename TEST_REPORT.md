@@ -28,6 +28,7 @@
 | `tests/chat.test.js` | 5/5 | 3.79 s | Persist + WS broadcast + history, `401`/`400` validation, exact `5 msgs / 10 s` (`6th → 429` + `Retry-After`, separate user unaffected), abusive `422` (not saved/broadcast), moderation outage `503` (fail-closed) |
 | `tests/ai.test.js` | 6/6 | 3.80 s | Commentary term/number grounding validator, micro-batching (2 balls in 1 call, rejects hallucinated line to `fallback`), provider timeout retry + fallback without blocking balls, Ask the Match exact stats + out-of-scope & prompt-injection refusals, LLM moderation delimiter neutralization + `503` fail-closed, G2 3-highlight innings summary |
 | `tests/admin.test.js` | 1/1 | 2.69 s | `/api/admin/metrics` rejects unauth (`401`) & fan (`403`), returns DB/WS/simulator/AI metrics to admin (`200`) |
+| `tests/redis.scale.test.js` | 1/1 | 2.67 s | G1 two separate HTTP+WS hubs exchange committed balls & chat via Pub/Sub `eventBus` with 0 duplicates *(uses in-process Pub/Sub double; live Redis daemon test pending `REDIS_URL`)* |
 
 ---
 

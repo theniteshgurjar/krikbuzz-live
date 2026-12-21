@@ -28,7 +28,10 @@ import {
   ensureDemoMatch,
   seedTeamsAndPlayers,
 } from './simulator/simulatorService.js';
+import { createChatRateLimiter } from './middleware/chatRateLimit.js';
+import { createRedisSlidingWindowStore } from './middleware/redisChatRateLimit.js';
 import { logger } from './utils/logger.js';
+import { createEventBus } from './websocket/eventBus.js';
 import { createWebSocketHub } from './websocket/hub.js';
 import { createAiWorker } from './workers/aiWorker.js';
 
@@ -43,20 +46,44 @@ async function bootstrap() {
   await ensureDemoMatch(env.DEMO_MATCH_ID);
   await recoverUnsettledPredictions(env.DEMO_MATCH_ID);
 
+  const eventBus = await createEventBus({ redisUrl: env.REDIS_URL });
+  await eventBus.subscribeMatch(env.DEMO_MATCH_ID);
+
+  const chatRateLimitStore =
+    eventBus.mode === 'redis'
+      ? createRedisSlidingWindowStore(eventBus.getRedisPublisher(), {
+          maxRequests: 5,
+          windowMs: 10000,
+        })
+      : createChatRateLimiter().store;
+
   const aiProvider = createAiProvider(env);
   const moderateMessage = createModerationService(aiProvider);
   const askMatch = createAskMatchService(aiProvider);
 
   let wsHub = null;
+  eventBus.onEvent((event) => {
+    if (!wsHub || !event) return;
+    if (event.type === 'ball') {
+      wsHub.publishBall(event);
+    } else if (event.matchId) {
+      wsHub.publishEvent(event.matchId, event);
+    }
+  });
+
   const aiWorker = createAiWorker({
     aiProvider,
     batchSize: env.AI_COMMENTARY_BATCH_SIZE,
     enabled: env.AI_COMMENTARY_ENABLED,
     onCommentaryReady: (matchId, evt) => {
-      if (wsHub) wsHub.publishEvent(matchId, evt);
+      eventBus.publish(matchId, evt).catch((err) => {
+        logger.error({ err, matchId }, 'Failed to publish commentary event');
+      });
     },
     onSummaryReady: (matchId, evt) => {
-      if (wsHub) wsHub.publishEvent(matchId, evt);
+      eventBus.publish(matchId, evt).catch((err) => {
+        logger.error({ err, matchId }, 'Failed to publish innings summary event');
+      });
     },
   });
 
@@ -64,9 +91,7 @@ async function bootstrap() {
     onBallCommitted: async ({ ball, events, previousCycle }) => {
       const serialized = serializeBall(ball);
       // 1. Broadcast committed ball FIRST — never blocked by AI or settlement!
-      if (wsHub) {
-        wsHub.publishBall(serialized);
-      }
+      await eventBus.publish(ball.matchId, serialized);
       // 2. Enqueue async AI commentary job (non-blocking).
       aiWorker.enqueueCommentary(serialized).catch((err) => {
         logger.error({ err, seq: ball.seq }, 'Failed to enqueue AI commentary job');
@@ -103,9 +128,9 @@ async function bootstrap() {
               innings,
             });
           }
-          if (wsHub && (settled.settledCount > 0 || settled.voidedCount > 0 || voidedFuture > 0)) {
+          if (settled.settledCount > 0 || settled.voidedCount > 0 || voidedFuture > 0) {
             const lb = await getLeaderboard(ball.matchId);
-            wsHub.publishEvent(ball.matchId, {
+            await eventBus.publish(ball.matchId, {
               type: 'leaderboard',
               matchId: ball.matchId,
               leaderboard: lb.leaderboard,
@@ -134,9 +159,12 @@ async function bootstrap() {
     simulatorService,
     moderateMessage,
     askMatch,
+    chatRateLimitStore,
     adminDeps,
     onChatBroadcast: (matchId, eventObj) => {
-      if (wsHub) wsHub.publishEvent(matchId, eventObj);
+      eventBus.publish(matchId, eventObj).catch((err) => {
+        logger.error({ err, matchId }, 'Failed to publish chat event');
+      });
     },
   });
   const server = http.createServer(app);
@@ -145,7 +173,7 @@ async function bootstrap() {
 
   server.listen(env.PORT, () => {
     logger.info(
-      { port: env.PORT, env: env.NODE_ENV, aiProvider: aiProvider.providerName },
+      { port: env.PORT, env: env.NODE_ENV, aiProvider: aiProvider.providerName, eventBus: eventBus.mode },
       'Krikbuzz Live server listening',
     );
     if (env.SIMULATOR_ENABLED) {
@@ -163,6 +191,7 @@ async function bootstrap() {
     await scheduler.stop();
     await aiWorker.stop();
     await wsHub.close();
+    await eventBus.close();
     await new Promise((resolve) => {
       server.close(() => resolve());
       setTimeout(resolve, 10000).unref();

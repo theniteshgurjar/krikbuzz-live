@@ -328,6 +328,24 @@ export default function App() {
 
         {match && (
           <>
+            {connStatus === 'offline' && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-2 text-xs text-[#92400E]"
+              >
+                <span>
+                  <strong>Offline mode:</strong> Showing cached scorecard — scores may be stale until connectivity returns.
+                </span>
+                <button
+                  type="button"
+                  onClick={manualReload}
+                  className="shrink-0 font-bold underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
             <ScoreboardHero
               match={match}
               balls={currentMatchBalls}

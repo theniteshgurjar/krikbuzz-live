@@ -41,7 +41,7 @@
 
 | ID     | Requirement                                                                                   | Planned Files                                                                     | Tests                              | Status        |
 | ------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------- | ------------- |
-| **G1** | Scale WS hub across 2 instances with Redis Pub/Sub (+ shared Redis rate limit + leader lease) | `server/src/websocket/redisBus.js`, `server/src/middleware/redisChatRateLimit.js` | `server/tests/redis.scale.test.js` | `NOT_STARTED` |
+| **G1** | Scale WS hub across 2 instances with Redis Pub/Sub (+ shared Redis rate limit + leader lease) | `server/src/websocket/eventBus.js`, `server/src/middleware/redisChatRateLimit.js` | `server/tests/redis.scale.test.js` | `VERIFIED`    |
 | **G2** | AI innings summary with 3 verified highlights at end of each innings                          | `server/src/ai/inningsSummary.js`, `server/src/workers/aiWorker.js`               | `server/tests/ai.test.js`          | `VERIFIED`    |
 
 ---
@@ -50,8 +50,8 @@
 
 | ID     | Feature                        | Notes                                                                                                | Status        |
 | ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------- |
-| **B1** | Offline scorecard PWA          | Service worker caching shell + last known scorecard, explicit stale banner, WS catch-up on reconnect | `NOT_STARTED` |
-| **B2** | Voice "Ask the match"          | Browser Web Speech API with text fallback + optional speech synthesis                                | `NOT_STARTED` |
+| **B1** | Offline scorecard PWA          | Service worker (`client/public/sw.js`) + manifest + icon + stale offline banner; WS catch-up on return | `VERIFIED`    |
+| **B2** | Voice "Ask the match"          | Browser Web Speech API mic input + optional `speechSynthesis` read-aloud + text fallback               | `VERIFIED`    |
 | **B3** | Push notifications for wickets | Explicit opt-in, VAPID Web Push, deduplicated per `(matchCycle, seq)`                                | `NOT_STARTED` |
 
 ---

@@ -30,6 +30,8 @@ const envSchema = z
     DEMO_MATCH_ID: z.string().trim().min(1).max(40).default('demo'),
     // Rolling retention for raw Ball documents (0 = keep forever).
     BALL_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).default(3),
+    // Optional Redis URL for Phase 9 (G1) multi-instance Pub/Sub & shared rate limiting.
+    REDIS_URL: optionalString,
     // AI provider configuration (Phase 6)
     AI_PROVIDER: z.enum(['disabled', 'gemini', 'groq', 'openrouter']).default('disabled'),
     AI_API_KEY: optionalString,

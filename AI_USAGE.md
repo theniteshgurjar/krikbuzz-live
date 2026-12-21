@@ -106,6 +106,15 @@
 - **Actual verification results:** `npm test` passed **`9/9` files, `54/54` tests** (`45.26s`, local 50-client WS max `32ms`, `Ball` `avgObjSize=440 B`). Secret scan returned `NO_SECRETS_FOUND`. `npm audit --omit=dev`: `0` vulnerabilities.
 - **Human review status:** Pending developer review & live deployment provisioning (no paid infra purchased without approval).
 
+### 2026-12-21 — Phase 9: G1 Redis Pub/Sub Scaling & Bonus Features (Offline PWA + Voice Ask AI)
+- **AI-assisted tasks:**
+  - Committed Phase 8 + mobile-first UI redesign + rollover fix as `1f1697f`.
+  - Installed `ioredis@^5.6.0` and built `server/src/websocket/eventBus.js` (dual-connection Redis Pub/Sub with `originId` self-echo skip + memory fallback) and `server/src/middleware/redisChatRateLimit.js` (atomic Lua sliding-window `5/10 s` script across instances). Wired into `env.js` and `index.js`.
+  - Built Bonus **B1 Offline Scorecard PWA**: `client/public/manifest.webmanifest`, `icon.svg`, `sw.js` (app-shell cache-first, `/api/matches/*` network-first w/ `X-Krikbuzz-Cached: true` header, never caches `/ws` or mutations), service worker registration in `main.jsx`, stale offline banner in `App.jsx`, and Helmet CSP `manifestSrc`/`workerSrc`.
+  - Built Bonus **B2 Voice "Ask the Match"**: native browser `SpeechRecognition` mic button + optional `speechSynthesis` read-aloud button in `AskAiPanel.jsx` with clean text fallback.
+- **Actual verification results:** `tests/redis.scale.test.js` passed `1/1` (two real HTTP+WS hubs over an in-process Pub/Sub test double — live Redis daemon test remains to be run when `REDIS_URL` is provisioned). `npm run build` passed (`6.85s`). `npm audit --omit=dev`: `0` vulnerabilities. Cumulative automated tests: **`55/55` across `10` files**.
+- **Human review status:** Pending developer review before Phase 10 final submission polish & live deploy.
+
 ---
 
 ## Known Limitations (Updated Per Phase)
