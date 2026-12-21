@@ -7,10 +7,13 @@
     "node": ">=22.0.0"
   },
   "workspaces": [
-    "server"
+    "server",
+    "client"
   ],
   "scripts": {
     "dev:server": "npm --workspace server run dev",
+    "dev:client": "npm --workspace client run dev",
+    "build": "npm --workspace client run build",
     "start": "npm --workspace server run start",
     "test": "npm --workspace server test",
     "test:watch": "npm --workspace server run test:watch",

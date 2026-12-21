@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --color-pitch: #0B101B;
+  --color-surface: #121A2A;
+  --color-elevated: #1A253A;
+  --color-line: #26334D;
+  --color-lime-live: #B8FF4F;
+  --color-emerald-hit: #22C55E;
+  --color-rose-out: #F43F5E;
+  --color-amber-warn: #F59E0B;
+  --color-sky-six: #38BDF8;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #0B101B;
+    color: #F1F5F9;
+  }
+
+  :focus-visible {
+    outline: 2px solid #B8FF4F;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+@keyframes pulse-live {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.9); }
+}
+
+@keyframes ball-pop {
+  0% { opacity: 0; transform: scale(0.75) translateY(-3px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.animate-live-dot {
+  animation: pulse-live 1.6s ease-in-out infinite;
+}
+
+.animate-ball-pop {
+  animation: ball-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-live-dot,
+  .animate-ball-pop {
+    animation: none !important;
+  }
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #26334D;
+  border-radius: 999px;
+}

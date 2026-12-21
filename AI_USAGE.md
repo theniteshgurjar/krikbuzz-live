@@ -88,6 +88,16 @@
 - **Actual test results:** `ai.test.js` passed `6/6` (`9.05s`). Cumulative verified tests across Phases 1–6: **`53/53` passing across `8` files**.
 - **Human review status:** Pending developer review before Phase 7.
 
+### 2026-12-21 — Phase 7: Mobile-First React Frontend & Same-Origin Serving
+- **AI-assisted tasks:**
+  - Scaffolded `client/` workspace with React 19, Vite 6, Tailwind v4, Lucide icons, and Recharts (intentionally omitted Redux boilerplate to keep state lean and interview-defensible via `useMatchSocket` + React state).
+  - Built dark sports-editorial UI (`#0B101B` pitch navy, `#B8FF4F` electric lime live pulse, `Barlow Condensed` + `Inter` tabular numerals, zero Cricbuzz branding) with immediate live match view (no login gate), desktop horizontal tabs + mobile bottom nav bar.
+  - Built all views: `ScoreboardHero`, `ScorecardView`, `CommentaryFeed` (w/ `AI` vs `Fallback` badges + G2 innings summary card), `PredictionsPanel` (server lock state + history), `LeaderboardView`, `ChatPanel` (`422`/`429`/`503` feedback), `AskAiPanel` (tool/refusal/asOfSeq badges), `AnalyticsHistoryView` (Recharts over-by-over runs + fixture archive), and `AuthModal`.
+  - Built `useMatchSocket` implementing REST snapshot → WS `since=lastSeq` handshake, gap detection catch-up, exponential backoff reconnect, and throttled polite `aria-live` announcements.
+  - Configured same-origin SPA serving + Helmet CSP (allowing Google Fonts + `ws:`/`wss:`) in `server/src/app.js`.
+- **Actual build/test results:** `npm run build` succeeded in `3.66s` (`index.js` 196.40 kB gzip, CSS 6.69 kB gzip); `health.test.js` passed `2/2` after SPA fallback.
+- **Human review status:** Pending developer review before Phase 8.
+
 ---
 
 ## Known Limitations (Updated Per Phase)
