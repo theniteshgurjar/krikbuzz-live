@@ -10,6 +10,7 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "preview:local": "node src/scripts/devPreview.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -23,6 +24,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.13.6",
     "pino": "^9.6.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

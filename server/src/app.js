@@ -5,6 +5,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createAdminRouter } from './routes/adminRoutes.js';
 import { createAiRouter } from './routes/aiRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createChatRouter } from './routes/chatRoutes.js';
@@ -27,6 +28,7 @@ export function createApp(
     onChatBroadcast = null,
     chatRateLimitStore = null,
     askMatch = null,
+    adminDeps = null,
     mountExtraRoutes,
   } = {},
 ) {
@@ -86,6 +88,9 @@ export function createApp(
   }
   if (typeof askMatch === 'function') {
     app.use('/api/matches', createAiRouter({ askMatch }));
+  }
+  if (adminDeps) {
+    app.use('/api/admin', createAdminRouter(env, adminDeps));
   }
 
   if (typeof mountExtraRoutes === 'function') {

@@ -1,18 +1,36 @@
 export function outcomeBadgeClasses(outcome) {
   switch (outcome) {
     case '6':
-      return 'bg-[#38BDF8] text-[#061321] border-[#38BDF8]';
+      return 'bg-[#2563EB] text-white border-[#1D4ED8]';
     case '4':
-      return 'bg-[#22C55E] text-[#051F0E] border-[#22C55E]';
+      return 'bg-[#059669] text-white border-[#047857]';
     case 'W':
-      return 'bg-[#F43F5E] text-white border-[#F43F5E]';
+      return 'bg-[#DC2626] text-white border-[#B91C1C]';
     case 'WD':
     case 'NB':
-      return 'bg-[#F59E0B] text-[#1C1202] border-[#F59E0B]';
+      return 'bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]';
     case '0':
-      return 'bg-[#1A253A] text-[#94A3B8] border-[#2D3E5E]';
+      return 'bg-[#F1F5F9] text-[#64748B] border-[#CBD5E1]';
     default:
-      return 'bg-[#1E2E4A] text-[#E2E8F0] border-[#334A73]';
+      return 'bg-white text-[#0F172A] border-[#CBD5E1]';
+  }
+}
+
+export function outcomeBadgeDarkClasses(outcome) {
+  switch (outcome) {
+    case '6':
+      return 'bg-[#3B82F6] text-white border-[#60A5FA]/50';
+    case '4':
+      return 'bg-[#10B981] text-white border-[#34D399]/50';
+    case 'W':
+      return 'bg-[#EF4444] text-white border-[#F87171]/50';
+    case 'WD':
+    case 'NB':
+      return 'bg-[#F59E0B] text-[#1F1200] border-[#FBBF24]';
+    case '0':
+      return 'bg-white/10 text-slate-300 border-white/15';
+    default:
+      return 'bg-white/15 text-white border-white/25';
   }
 }
 
@@ -29,6 +47,13 @@ export function formatOverBall(ball) {
   if (!ball) return '';
   const overBase = Math.max(0, (ball.over || 1) - 1);
   return `${overBase}.${ball.ballInOver ?? 0}`;
+}
+
+export function shortPlayerName(fullName) {
+  if (!fullName) return '';
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length <= 1) return fullName;
+  return `${parts[0][0]}. ${parts.slice(1).join(' ')}`;
 }
 
 /**

@@ -98,6 +98,14 @@
 - **Actual build/test results:** `npm run build` succeeded in `3.66s` (`index.js` 196.40 kB gzip, CSS 6.69 kB gzip); `health.test.js` passed `2/2` after SPA fallback.
 - **Human review status:** Pending developer review before Phase 8.
 
+### 2026-12-21 — Phase 8: Observability, Docker, CI, Security Verification & Docs
+- **AI-assisted tasks:**
+  - Committed Phase 7 as `edd45dc`.
+  - Added admin-only `GET /api/admin/metrics` (`adminRoutes.js`, `admin.test.js`), multi-stage non-root Node 22 LTS `Dockerfile` + `.dockerignore`, and GitHub Actions CI (`.github/workflows/ci.yml`).
+  - Wrote `README.md` (setup, contracts, minimal/free deployment guide, honest limitations) and `TEST_REPORT.md` (real measured results only).
+- **Actual verification results:** `npm test` passed **`9/9` files, `54/54` tests** (`45.26s`, local 50-client WS max `32ms`, `Ball` `avgObjSize=440 B`). Secret scan returned `NO_SECRETS_FOUND`. `npm audit --omit=dev`: `0` vulnerabilities.
+- **Human review status:** Pending developer review & live deployment provisioning (no paid infra purchased without approval).
+
 ---
 
 ## Known Limitations (Updated Per Phase)

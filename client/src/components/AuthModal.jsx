@@ -35,32 +35,32 @@ export default function AuthModal({ open, initialMode = 'login', onClose, onSucc
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-[#26334D] bg-[#121A2A] p-6 shadow-2xl">
+      <div className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-2xl">
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 id="auth-modal-title" className="font-display text-2xl font-bold tracking-wide text-white uppercase">
-              {mode === 'signup' ? 'Join Krikbuzz Live' : 'Sign In'}
+            <h2 id="auth-modal-title" className="font-display text-xl font-bold text-[#0F172A]">
+              {mode === 'signup' ? 'Create fan account' : 'Sign in'}
             </h2>
-            <p className="mt-0.5 text-xs text-[#94A3B8]">
-              Predict overs, climb the leaderboard, and join live fan chat.
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Predict overs, climb the leaderboard, and join live chat.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close sign in dialog"
-            className="rounded-lg p-2 text-[#94A3B8] hover:bg-[#1A253A] hover:text-white"
+            className="rounded-full p-2 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 rounded-xl border border-[#26334D] bg-[#0B101B] p-1">
+        <div className="mb-5 grid grid-cols-2 rounded-xl bg-[#F1F5F9] p-1">
           <button
             type="button"
             onClick={() => {
@@ -68,10 +68,10 @@ export default function AuthModal({ open, initialMode = 'login', onClose, onSucc
               setError('');
             }}
             className={`rounded-lg py-2 text-xs font-semibold transition ${
-              mode === 'login' ? 'bg-[#B8FF4F] text-[#0B101B]' : 'text-[#94A3B8] hover:text-white'
+              mode === 'login' ? 'bg-white text-[#0F172A] shadow-xs' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            Log In
+            Log in
           </button>
           <button
             type="button"
@@ -80,17 +80,17 @@ export default function AuthModal({ open, initialMode = 'login', onClose, onSucc
               setError('');
             }}
             className={`rounded-lg py-2 text-xs font-semibold transition ${
-              mode === 'signup' ? 'bg-[#B8FF4F] text-[#0B101B]' : 'text-[#94A3B8] hover:text-white'
+              mode === 'signup' ? 'bg-white text-[#0F172A] shadow-xs' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            Create Account
+            Sign up
           </button>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-[#F43F5E]/40 bg-[#F43F5E]/10 px-3.5 py-2.5 text-xs text-[#FDA4AF]"
+            className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]"
           >
             {error}
           </div>
@@ -99,8 +99,8 @@ export default function AuthModal({ open, initialMode = 'login', onClose, onSucc
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <div>
-              <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
-                Display Name
+              <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-[#334155]">
+                Display name
               </label>
               <input
                 id="auth-name"
@@ -110,14 +110,14 @@ export default function AuthModal({ open, initialMode = 'login', onClose, onSucc
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Rohan Sharma"
-                className="w-full rounded-xl border border-[#26334D] bg-[#0B101B] px-3.5 py-2.5 text-sm text-white placeholder:text-[#475569] focus:border-[#B8FF4F] focus:outline-none"
+                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0D9488] focus:outline-none"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
-              Email Address
+            <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-[#334155]">
+              Email
             </label>
             <input
               id="auth-email"
@@ -127,12 +127,12 @@ export default function AuthModal({ open, initialMode = 'login', onClose, onSucc
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="fan@example.com"
-              className="w-full rounded-xl border border-[#26334D] bg-[#0B101B] px-3.5 py-2.5 text-sm text-white placeholder:text-[#475569] focus:border-[#B8FF4F] focus:outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0D9488] focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="mb-1.5 block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="auth-password" className="mb-1.5 block text-xs font-medium text-[#334155]">
               Password
             </label>
             <input
@@ -144,17 +144,17 @@ export default function AuthModal({ open, initialMode = 'login', onClose, onSucc
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={mode === 'signup' ? 'Minimum 8 characters' : 'Your password'}
-              className="w-full rounded-xl border border-[#26334D] bg-[#0B101B] px-3.5 py-2.5 text-sm text-white placeholder:text-[#475569] focus:border-[#B8FF4F] focus:outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0D9488] focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B8FF4F] py-2.5 text-sm font-bold text-[#0B101B] transition hover:brightness-110 disabled:opacity-60"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#0E1F2E] py-2.5 text-sm font-semibold text-white transition hover:bg-[#163046] disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {mode === 'signup' ? 'Create Fan Account' : 'Sign In'}
+            {mode === 'signup' ? 'Create account' : 'Sign in'}
           </button>
         </form>
       </div>

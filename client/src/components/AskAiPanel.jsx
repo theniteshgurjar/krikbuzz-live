@@ -9,7 +9,6 @@ const SUGGESTED_QUESTIONS = [
   'What is the required run rate?',
   'What happened in the previous over?',
   'What is the current partnership?',
-  'What was the last match result?',
 ];
 
 export default function AskAiPanel({ matchId = 'demo' }) {
@@ -35,50 +34,42 @@ export default function AskAiPanel({ matchId = 'demo' }) {
           role: 'assistant',
           text: res.answer,
           refused: Boolean(res.refused),
-          grounded: Boolean(res.grounded),
           toolsUsed: res.toolsUsed || [],
           asOfSeq: res.asOfSeq,
           matchCycle: res.matchCycle,
         },
       ]);
     } catch (err) {
-      setError(err.message || 'Could not reach Ask the Match right now.');
+      setError(err.message || 'Could not reach Ask the Match.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex h-[540px] flex-col overflow-hidden rounded-2xl border border-[#26334D] bg-[#121A2A]">
-      <div className="flex items-center justify-between border-b border-[#26334D] bg-[#162135] px-4 py-3">
-        <div>
-          <h3 className="inline-flex items-center gap-2 font-display text-xl font-bold tracking-wide text-white uppercase">
-            <Sparkles className="h-4 w-4 text-[#38BDF8]" />
-            Ask the Match
-          </h3>
-          <p className="text-[10px] text-[#94A3B8]">
-            DB-grounded answers via allowlisted tools · refuses unanswerable questions
-          </p>
-        </div>
+    <div className="flex h-[calc(100dvh-290px)] min-h-[360px] max-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
+      <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+        <h3 className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#0F172A]">
+          <Sparkles className="h-4 w-4 text-[#2563EB]" />
+          Ask the match
+        </h3>
+        <p className="text-[11px] text-[#64748B]">Grounded in stored match stats · never invents numbers</p>
       </div>
 
-      {/* Conversation area */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <div className="flex-1 space-y-3 overflow-y-auto bg-[#F8FAFC]/50 p-3">
         {messages.length === 0 && (
           <div className="space-y-3">
-            <div className="flex items-start gap-2.5 rounded-xl border border-[#38BDF8]/25 bg-[#38BDF8]/5 p-3 text-xs text-[#CBD5E1]">
-              <Bot className="mt-0.5 h-4 w-4 shrink-0 text-[#38BDF8]" />
-              <p>
-                Ask anything about the live simulated match — every number is pulled deterministically from MongoDB and pinned to the latest delivery sequence.
-              </p>
+            <div className="flex items-start gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E40AF]">
+              <Bot className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+              <p>Tap a question or ask your own about the live score, players, overs, or partnerships.</p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {SUGGESTED_QUESTIONS.map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => submitQuestion(q)}
-                  className="rounded-full border border-[#26334D] bg-[#0B101B] px-3 py-1.5 text-[11px] text-[#CBD5E1] transition hover:border-[#38BDF8]/50 hover:text-white"
+                  className="rounded-full border border-[#CBD5E1] bg-white px-3 py-1.5 text-[11px] font-medium text-[#334155] transition hover:border-[#0D9488] hover:text-[#0F766E]"
                 >
                   {q}
                 </button>
@@ -89,40 +80,38 @@ export default function AskAiPanel({ matchId = 'demo' }) {
 
         {messages.map((m) =>
           m.role === 'user' ? (
-            <div key={m.id} className="ml-8 rounded-xl bg-[#B8FF4F]/15 px-3.5 py-2.5 text-xs text-white">
+            <div key={m.id} className="ml-8 rounded-xl bg-[#0E1F2E] px-3.5 py-2.5 text-xs text-white">
               {m.text}
             </div>
           ) : (
             <div
               key={m.id}
-              className={`mr-6 rounded-xl border px-3.5 py-2.5 text-xs ${
+              className={`mr-4 rounded-xl border px-3.5 py-2.5 text-xs ${
                 m.refused
-                  ? 'border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#FDE68A]'
-                  : 'border-[#38BDF8]/30 bg-[#0B101B] text-[#E2E8F0]'
+                  ? 'border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
+                  : 'border-[#E2E8F0] bg-white text-[#1E293B]'
               }`}
             >
               <p className="leading-relaxed">{m.text}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] tabular-nums">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] tabular-nums">
                 {m.refused ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/20 px-2 py-0.5 font-semibold text-[#FCD34D]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 font-semibold text-[#92400E]">
                     <ShieldX className="h-3 w-3" />
-                    Refused (out of stored data)
+                    Refused
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#22C55E]/15 px-2 py-0.5 font-semibold text-[#86EFAC]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#CCFBF1] px-2 py-0.5 font-semibold text-[#0F766E]">
                     <CheckCircle2 className="h-3 w-3" />
-                    Grounded
+                    Verified
                   </span>
                 )}
                 {m.toolsUsed?.map((tool) => (
-                  <span key={tool} className="rounded bg-[#1A253A] px-1.5 py-0.5 font-mono text-[#94A3B8]">
+                  <span key={tool} className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[#475569]">
                     {tool}
                   </span>
                 ))}
                 {m.asOfSeq != null && (
-                  <span className="text-[#64748B]">
-                    as of seq #{m.asOfSeq} (C{m.matchCycle})
-                  </span>
+                  <span className="text-[#94A3B8]">seq #{m.asOfSeq}</span>
                 )}
               </div>
             </div>
@@ -130,26 +119,25 @@ export default function AskAiPanel({ matchId = 'demo' }) {
         )}
 
         {loading && (
-          <div className="inline-flex items-center gap-2 rounded-xl border border-[#26334D] bg-[#0B101B] px-3 py-2 text-xs text-[#94A3B8]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#38BDF8]" />
-            Checking stored match data...
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#64748B]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
+            Checking database…
           </div>
         )}
 
         {error && (
-          <div role="alert" className="rounded-xl border border-[#F43F5E]/40 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+          <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
             {error}
           </div>
         )}
       </div>
 
-      {/* Input */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           submitQuestion(question);
         }}
-        className="border-t border-[#26334D] bg-[#0F1726] p-3"
+        className="border-t border-[#E2E8F0] bg-white p-2.5"
       >
         <div className="flex gap-2">
           <label htmlFor="ask-ai-input" className="sr-only">
@@ -161,13 +149,13 @@ export default function AskAiPanel({ matchId = 'demo' }) {
             maxLength={300}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask e.g. How many runs does Kohli have?"
-            className="min-w-0 flex-1 rounded-xl border border-[#26334D] bg-[#0B101B] px-3 py-2 text-xs text-white placeholder:text-[#475569] focus:border-[#38BDF8] focus:outline-none"
+            placeholder="e.g. How many runs does Kohli have?"
+            className="min-w-0 flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:outline-none sm:text-xs"
           />
           <button
             type="submit"
             disabled={loading || !question.trim()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#38BDF8] px-3.5 py-2 text-xs font-bold text-[#061321] transition hover:brightness-110 disabled:opacity-50"
+            className="inline-flex min-h-[42px] shrink-0 items-center gap-1 rounded-xl bg-[#2563EB] px-3.5 text-xs font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
             Ask

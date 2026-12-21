@@ -1,28 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --color-pitch: #0B101B;
-  --color-surface: #121A2A;
-  --color-elevated: #1A253A;
-  --color-line: #26334D;
-  --color-lime-live: #B8FF4F;
-  --color-emerald-hit: #22C55E;
-  --color-rose-out: #F43F5E;
-  --color-amber-warn: #F59E0B;
-  --color-sky-six: #38BDF8;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #0B101B;
-    color: #F1F5F9;
+    background-color: #F3F5F8;
+    color: #0F172A;
+    -webkit-tap-highlight-color: transparent;
   }
 
   :focus-visible {
-    outline: 2px solid #B8FF4F;
+    outline: 2px solid #0D9488;
     outline-offset: 2px;
   }
 }
@@ -35,14 +27,23 @@
   font-family: var(--font-display);
 }
 
+/* Hide scrollbars cleanly on mobile horizontal strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 @keyframes pulse-live {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 0.4; transform: scale(0.85); }
 }
 
 @keyframes ball-pop {
-  0% { opacity: 0; transform: scale(0.75) translateY(-3px); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
+  0% { opacity: 0; transform: scale(0.8); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 .animate-live-dot {
@@ -50,7 +51,7 @@
 }
 
 .animate-ball-pop {
-  animation: ball-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ball-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -58,17 +59,4 @@
   .animate-ball-pop {
     animation: none !important;
   }
-}
-
-/* Subtle dark scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #26334D;
-  border-radius: 999px;
 }

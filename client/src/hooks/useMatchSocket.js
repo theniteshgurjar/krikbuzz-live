@@ -59,7 +59,8 @@ export function useMatchSocket(matchId = 'demo') {
       setMatch(m);
       setSummaries(m.inningsSummaries || []);
       if (matchCycleRef.current !== null && matchCycleRef.current !== m.matchCycle) {
-        // Match rolled over to a new fixture — refresh history & announce politely
+        // Match rolled over to a new fixture — refresh history, keep only new cycle balls & announce politely
+        setBalls((prev) => prev.filter((b) => b.matchCycle === m.matchCycle));
         setAnnouncement(`New fixture started: ${m.teamA.name} vs ${m.teamB.name}`);
         api.getHistory(matchId).then((h) => !unmountedRef.current && setHistory(h.results || [])).catch(() => {});
       }
@@ -170,6 +171,9 @@ export function useMatchSocket(matchId = 'demo') {
           setLeaderboard(msg.leaderboard);
         } else if (msg.type === 'innings_summary') {
           setSummaries((prev) => {
+            if (matchCycleRef.current !== null && msg.matchCycle !== matchCycleRef.current) {
+              return prev;
+            }
             const exists = prev.some(
               (s) => s.matchCycle === msg.matchCycle && s.innings === msg.innings,
             );

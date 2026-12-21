@@ -1,4 +1,4 @@
-import { Sparkles, FileText, Radio } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { formatOverBall, outcomeBadgeClasses } from '../utils/format.js';
 
 export default function CommentaryFeed({ balls, summaries = [], limit = 40 }) {
@@ -6,33 +6,27 @@ export default function CommentaryFeed({ balls, summaries = [], limit = 40 }) {
 
   return (
     <div className="space-y-4">
-      {/* G2: AI Innings Summary Highlights */}
+      {/* G2: Innings Summary Highlights */}
       {summaries.length > 0 && (
         <div className="space-y-3">
           {[...summaries].reverse().map((sum, idx) => (
             <div
               key={`${sum.matchCycle}-${sum.innings}-${idx}`}
-              className="rounded-2xl border border-[#38BDF8]/30 bg-gradient-to-br from-[#102038] to-[#121A2A] p-4"
+              className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-4"
             >
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h3 className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#7DD3FC] uppercase">
-                  <Sparkles className="h-3.5 w-3.5" />
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E3A8A]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
                   Innings {sum.innings} Summary · {sum.battingTeam} {sum.runs}/{sum.wickets} ({sum.overs})
                 </h3>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                    sum.source === 'llm'
-                      ? 'bg-[#B8FF4F]/20 text-[#B8FF4F]'
-                      : 'bg-[#1A253A] text-[#94A3B8]'
-                  }`}
-                >
-                  {sum.source === 'llm' ? 'AI Summary' : 'Verified Template'}
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8] border border-[#BFDBFE]">
+                  {sum.source === 'llm' ? 'AI Summary' : 'Verified Summary'}
                 </span>
               </div>
-              <ul className="space-y-1.5 text-xs text-[#E2E8F0]">
+              <ul className="space-y-1 text-xs text-[#1E40AF]">
                 {sum.highlights.map((line, i) => (
                   <li key={i} className="flex gap-2">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#38BDF8]" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2563EB]" />
                     <span>{line}</span>
                   </li>
                 ))}
@@ -43,68 +37,60 @@ export default function CommentaryFeed({ balls, summaries = [], limit = 40 }) {
       )}
 
       {/* Ball-by-ball commentary */}
-      <div className="rounded-2xl border border-[#26334D] bg-[#121A2A]">
-        <div className="flex items-center justify-between border-b border-[#26334D] px-4 py-3">
-          <h3 className="inline-flex items-center gap-2 font-display text-xl font-bold tracking-wide text-white uppercase">
-            <Radio className="h-4 w-4 text-[#B8FF4F]" />
-            Ball-by-Ball Commentary
+      <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+          <h3 className="font-display text-sm font-bold text-[#0F172A]">
+            Ball-by-ball commentary
           </h3>
-          <span className="text-[11px] text-[#94A3B8]">Grounded in stored delivery events</span>
+          <span className="text-[11px] text-[#64748B]">Live grounded feed</span>
         </div>
 
         {ordered.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#94A3B8]">
-            Waiting for deliveries to stream in...
+          <div className="p-8 text-center text-sm text-[#64748B]">
+            Waiting for deliveries to stream in…
           </div>
         ) : (
-          <ul className="divide-y divide-[#26334D]/60">
+          <ul className="divide-y divide-[#F1F5F9]">
             {ordered.map((ball) => (
-              <li key={ball.seq} className="flex gap-3 px-4 py-3 transition hover:bg-[#162135]/60">
+              <li key={ball.seq} className="flex gap-3 px-4 py-3">
                 <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
                   <span
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-xs font-extrabold tabular-nums ${outcomeBadgeClasses(
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold tabular-nums ${outcomeBadgeClasses(
                       ball.outcome,
                     )}`}
                   >
                     {ball.outcome === '0' ? '•' : ball.outcome}
                   </span>
-                  <span className="text-[10px] font-medium text-[#94A3B8] tabular-nums">
+                  <span className="text-[10px] font-medium text-[#64748B] tabular-nums">
                     {formatOverBall(ball)}
                   </span>
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-white">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <p className="text-xs font-semibold text-[#0F172A]">
                       {ball.bowlerName} to {ball.batterName}
-                      <span className="ml-2 font-normal text-[#94A3B8] tabular-nums">
-                        {ball.scoreAfter.runs}/{ball.scoreAfter.wickets}
+                      <span className="ml-1.5 font-normal text-[#64748B] tabular-nums">
+                        · {ball.scoreAfter.runs}/{ball.scoreAfter.wickets}
                       </span>
                     </p>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                         ball.commentarySource === 'llm'
-                          ? 'bg-[#B8FF4F]/15 text-[#B8FF4F]'
-                          : ball.commentarySource === 'fallback'
-                            ? 'bg-[#1A253A] text-[#94A3B8]'
-                            : 'bg-[#1A253A] text-[#64748B]'
+                          ? 'bg-[#CCFBF1] text-[#0F766E]'
+                          : 'bg-[#F1F5F9] text-[#64748B]'
                       }`}
                     >
-                      {ball.commentarySource === 'llm' ? (
-                        <Sparkles className="h-2.5 w-2.5" />
-                      ) : (
-                        <FileText className="h-2.5 w-2.5" />
-                      )}
                       {ball.commentarySource === 'llm'
                         ? 'AI'
                         : ball.commentarySource === 'fallback'
-                          ? 'Fallback'
-                          : 'Pending'}
+                          ? 'Auto'
+                          : '…'}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
+                  <p className="mt-1 text-xs leading-relaxed text-[#475569]">
                     {ball.commentary ||
-                      `${ball.outcome === 'W' ? 'WICKET!' : `${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'}`} — commentary generating asynchronously...`}
+                      `${ball.outcome === 'W' ? 'WICKET!' : `${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'}`} — commentary updating…`}
                   </p>
                 </div>
               </li>

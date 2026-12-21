@@ -123,16 +123,25 @@ async function bootstrap() {
     simulatorService,
   });
 
+  const adminDeps = {
+    scheduler,
+    wsHub: null,
+    aiWorker,
+    matchId: env.DEMO_MATCH_ID,
+  };
+
   const app = createApp(env, {
     simulatorService,
     moderateMessage,
     askMatch,
+    adminDeps,
     onChatBroadcast: (matchId, eventObj) => {
       if (wsHub) wsHub.publishEvent(matchId, eventObj);
     },
   });
   const server = http.createServer(app);
   wsHub = createWebSocketHub(server);
+  adminDeps.wsHub = wsHub;
 
   server.listen(env.PORT, () => {
     logger.info(
