@@ -63,6 +63,14 @@
 - **Actual test results:** Full suite passed `5/5` files, `33/33` tests (`24.20s`), local 50-client test `maxCommitToAll50Ms = 32ms` across 5 deliveries (zero missing, zero dupes, zero out-of-order). `simulator.test.js` TTL index sync (`3 → 7 → 0` days) passed.
 - **Human review status:** Pending developer review before Phase 4.
 
+### 2026-12-21 — Phase 4: Predictions, Atomic Over Locking, Settlement & Leaderboard
+- **AI-assisted tasks:**
+  - Committed Phase 3 as `99c50b8`.
+  - Implemented `Prediction` model with unique index `{ userId, matchId, matchCycle, innings, over }`, Zod validator (`0-5` | `6-10` | `11+`, optional `matchCycle`), pure scoring helper (`10` exact / `3` adjacent / `0` wrong), transactional `submitPrediction` (write-conflict fence on `Match.predWriteToken`), idempotent `settleOverPredictions` + `voidUnstartedInningsPredictions` + startup `recoverUnsettledPredictions`, and MongoDB aggregation-based `getLeaderboard`.
+  - Wired `POST /api/matches/:id/predictions`, `GET /api/matches/:id/predictions/me`, `GET /api/matches/:id/leaderboard`, post-commit settlement, and WS `leaderboard` broadcasts.
+- **Actual test results:** Full suite run passed `5/6` files (`41/42`); fixed test expectation bug in `predictions.test.js` (`7` runs made `'11+'` adjacent to `'6-10'` → adjusted over to `4` runs `WD+NB+1+1` to verify `10/3/0`). Re-run of `predictions.test.js` passed `9/9` (`7.98s`). Total: **`42/42` tests passing across `6` files**.
+- **Human review status:** Pending developer review before Phase 5.
+
 ---
 
 ## Known Limitations (Updated Per Phase)

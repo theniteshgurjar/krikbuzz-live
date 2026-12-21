@@ -5,6 +5,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
 import { createMatchRouter } from './routes/matchRoutes.js';
+import { createPredictionRouter } from './routes/predictionRoutes.js';
 
 /**
  * Builds the Express application without opening a port (reusable for Supertest).
@@ -41,6 +42,7 @@ export function createApp(env, { simulatorService = null, mountExtraRoutes } = {
   app.use('/api/auth', createAuthRouter(env));
   if (simulatorService) {
     app.use('/api/matches', createMatchRouter(env, { simulatorService }));
+    app.use('/api/matches', createPredictionRouter(env));
   }
 
   if (typeof mountExtraRoutes === 'function') {
