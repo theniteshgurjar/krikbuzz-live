@@ -34,7 +34,7 @@ export function createAiProvider(env = {}, { fetchImpl = globalThis.fetch } = {}
   const providerName = (env.AI_PROVIDER || 'disabled').toLowerCase();
   const apiKey = env.AI_API_KEY || '';
   const model = env.AI_MODEL || DEFAULT_MODELS[providerName] || '';
-  const defaultTimeoutMs = env.AI_TIMEOUT_MS || 8000;
+  const defaultTimeoutMs = env.AI_TIMEOUT_MS || 15000;
 
   const isEnabled = providerName !== 'disabled' && Boolean(apiKey);
 
