@@ -243,4 +243,38 @@ describe('AI Commentary, Ask the Match, Moderation & Innings Summary (Phase 6)',
     expect(match.inningsSummaries[0].highlights[0]).toContain('6/10');
     expect(match.inningsSummaries[0].source).toBe('fallback');
   });
+
+  it('opens a commentary-only circuit breaker on HTTP 429 so interactive Chat/Ask quotas stay protected', async () => {
+    const b1 = serializeBall((await simulatorService.stepDelivery('demo', { forceOutcome: '4' })).ball);
+    const b2 = serializeBall((await simulatorService.stepDelivery('demo', { forceOutcome: '6' })).ball);
+
+    const quotaProvider = {
+      isEnabled: true,
+      providerName: 'gemini',
+      model: 'mock-flash',
+      generateJSON: vi.fn().mockRejectedValue(new Error('LLM HTTP 429: RESOURCE_EXHAUSTED')),
+    };
+
+    const worker = createAiWorker({ aiProvider: quotaProvider, batchSize: 1, quotaCooldownMs: 60000 });
+    await worker.enqueueCommentary(b1);
+    await worker.enqueueCommentary(b2);
+
+    // First job hits 429 -> opens circuit breaker & falls back immediately
+    await worker.processOnce();
+    expect(quotaProvider.generateJSON).toHaveBeenCalledTimes(1);
+
+    // Second job skips LLM call completely while cooldown is active!
+    await worker.processOnce();
+    expect(quotaProvider.generateJSON).toHaveBeenCalledTimes(1);
+
+    const metrics = await worker.getMetrics();
+    expect(metrics.commentaryCooldownActive).toBe(true);
+    expect(metrics.quotaCooldownCount).toBe(1);
+    expect(metrics.fallbackCommentaryCount).toBe(2);
+
+    const stored1 = await Ball.findOne({ seq: b1.seq }).lean();
+    const stored2 = await Ball.findOne({ seq: b2.seq }).lean();
+    expect(stored1.commentarySource).toBe('fallback');
+    expect(stored2.commentarySource).toBe('fallback');
+  });
 });

@@ -1,9 +1,9 @@
 import { logger } from '../utils/logger.js';
 
 const DEFAULT_MODELS = {
-  gemini: 'gemini-2.5-flash-lite',
-  groq: 'llama-3.1-8b-instant',
-  openrouter: 'google/gemini-2.5-flash-lite',
+  gemini: 'gemini-3.1-flash-lite',
+  groq: 'openai/gpt-oss-20b',
+  openrouter: 'google/gemini-3.1-flash-lite',
 };
 
 function extractJsonObject(rawText) {

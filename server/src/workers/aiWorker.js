@@ -21,19 +21,27 @@ export function createAiWorker({
   batchSize = 5,
   pollIntervalMs = 1500,
   enabled = true,
+  quotaCooldownMs = 5 * 60 * 1000, // 5 min pause on 429 so interactive Chat Mod & Ask keep quota!
   onCommentaryReady = null,
   onSummaryReady = null,
 } = {}) {
   let timer = null;
   let running = false;
   let processing = false;
+  let commentaryCooldownUntil = 0;
 
   const stats = {
     llmCommentaryCount: 0,
     fallbackCommentaryCount: 0,
     summaryCount: 0,
     failedJobsCount: 0,
+    quotaCooldownCount: 0,
   };
+
+  function isQuotaError(err) {
+    const msg = String(err?.message || '');
+    return /\b429\b|quota|RESOURCE_EXHAUSTED|rate limit/i.test(msg);
+  }
 
   async function enqueueCommentary(serializedBall) {
     if (!enabled) return null;
@@ -104,11 +112,70 @@ export function createAiWorker({
     const jobs = await claimJobs('COMMENTARY', batchSize);
     if (jobs.length === 0) return 0;
 
+    // Circuit breaker open: degrade straight to tagged fallback without hitting LLM quota.
+    if (Date.now() < commentaryCooldownUntil) {
+      for (const job of jobs) {
+        const fallbackText = buildFallbackCommentary(job.payload);
+        await Ball.updateOne(
+          { matchId: job.matchId, seq: job.seq },
+          { $set: { commentary: fallbackText, commentarySource: 'fallback' } },
+        );
+        await AiJob.updateOne(
+          { _id: job._id },
+          { $set: { status: 'DONE', lastError: 'quota_cooldown_fallback' } },
+        );
+        stats.fallbackCommentaryCount += 1;
+        if (typeof onCommentaryReady === 'function') {
+          onCommentaryReady(job.matchId, {
+            type: 'commentary',
+            matchId: job.matchId,
+            seq: job.seq,
+            matchCycle: job.matchCycle,
+            commentary: fallbackText,
+            source: 'fallback',
+          });
+        }
+      }
+      return jobs.length;
+    }
+
     const balls = jobs.map((j) => j.payload);
     let results;
     try {
       results = await generateBatchCommentary(balls, aiProvider);
     } catch (err) {
+      if (isQuotaError(err)) {
+        commentaryCooldownUntil = Date.now() + quotaCooldownMs;
+        stats.quotaCooldownCount += 1;
+        logger.warn(
+          { cooldownMs: quotaCooldownMs, err: err.message },
+          'Commentary hit LLM quota/429; pausing LLM commentary briefly to protect interactive Chat & Ask quotas',
+        );
+        for (const job of jobs) {
+          const fallbackText = buildFallbackCommentary(job.payload);
+          await Ball.updateOne(
+            { matchId: job.matchId, seq: job.seq },
+            { $set: { commentary: fallbackText, commentarySource: 'fallback' } },
+          );
+          await AiJob.updateOne(
+            { _id: job._id },
+            { $set: { status: 'DONE', lastError: err.message } },
+          );
+          stats.fallbackCommentaryCount += 1;
+          if (typeof onCommentaryReady === 'function') {
+            onCommentaryReady(job.matchId, {
+              type: 'commentary',
+              matchId: job.matchId,
+              seq: job.seq,
+              matchCycle: job.matchCycle,
+              commentary: fallbackText,
+              source: 'fallback',
+            });
+          }
+        }
+        return jobs.length;
+      }
+
       // Bounded retry with exponential backoff; fall back deterministically on final attempt.
       for (const job of jobs) {
         if (job.attempts < job.maxAttempts) {
@@ -272,6 +339,7 @@ export function createAiWorker({
         provider: aiProvider?.providerName || 'disabled',
         model: aiProvider?.model || 'none',
         queueSize,
+        commentaryCooldownActive: Date.now() < commentaryCooldownUntil,
         ...stats,
       };
     },
