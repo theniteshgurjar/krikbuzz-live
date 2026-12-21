@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createAiRouter } from './routes/aiRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createChatRouter } from './routes/chatRoutes.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
@@ -18,6 +19,7 @@ export function createApp(
     moderateMessage = null,
     onChatBroadcast = null,
     chatRateLimitStore = null,
+    askMatch = null,
     mountExtraRoutes,
   } = {},
 ) {
@@ -61,6 +63,9 @@ export function createApp(
         rateLimitStore: chatRateLimitStore,
       }),
     );
+  }
+  if (typeof askMatch === 'function') {
+    app.use('/api/matches', createAiRouter({ askMatch }));
   }
 
   if (typeof mountExtraRoutes === 'function') {

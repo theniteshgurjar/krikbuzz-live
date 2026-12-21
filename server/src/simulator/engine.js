@@ -432,6 +432,7 @@ export function applyNextDelivery(currentState, { rng = Math.random, forceOutcom
     innings.completed = true;
     events.inningsCompleted = true;
     events.completedInningsNumber = deliveryInnings;
+    events.completedInningsState = deepClone(innings);
 
     if (deliveryInnings === 1) {
       // Transition straight into innings 2 so next tick (2.5s) bowls 2nd innings ball 0.1.

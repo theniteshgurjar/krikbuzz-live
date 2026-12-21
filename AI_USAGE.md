@@ -78,6 +78,16 @@
 - **Actual test results:** `chat.test.js` passed `5/5` (`9.64s`). Cumulative verified tests across Phases 1–5: **`47/47` passing across `7` files**.
 - **Human review status:** Pending developer review before Phase 6.
 
+### 2026-12-21 — Phase 6: AI Provider, Commentary Queue, Ask the Match, Moderation & Innings Summary (G2)
+- **AI-assisted tasks:**
+  - Committed Phase 5 as `7168b51`.
+  - Built vendor-agnostic LLM client (`server/src/ai/provider.js`) supporting `gemini`, `groq`, `openrouter`, and `disabled` via native `fetch` + `AbortController` (API key sent via header for Gemini, never URL query).
+  - Built persistent `AiJob` queue (48h TTL) and async micro-batching `aiWorker.js` (up to 5 deliveries/call, bounded retries, non-blocking, tagged `llm` vs `fallback`).
+  - Built grounded commentary (`commentary.js`) with forbidden-term & numeric-fact verification, injection-resistant fail-closed LLM moderation (`moderation.js`, escapes delimiter breakout tag), 10 allowlisted DB-read tools (`tools.js`) + `askMatch.js` deterministic numeric formatting + explicit refusals, and G2 3-highlight innings summaries (`inningsSummary.js`).
+  - Added `completedInningsState` snapshot to `engine.js` events so innings-2 summaries still have stats after match rollover.
+- **Actual test results:** `ai.test.js` passed `6/6` (`9.05s`). Cumulative verified tests across Phases 1–6: **`53/53` passing across `8` files**.
+- **Human review status:** Pending developer review before Phase 7.
+
 ---
 
 ## Known Limitations (Updated Per Phase)

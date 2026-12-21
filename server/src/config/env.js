@@ -30,6 +30,17 @@ const envSchema = z
     DEMO_MATCH_ID: z.string().trim().min(1).max(40).default('demo'),
     // Rolling retention for raw Ball documents (0 = keep forever).
     BALL_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).default(3),
+    // AI provider configuration (Phase 6)
+    AI_PROVIDER: z.enum(['disabled', 'gemini', 'groq', 'openrouter']).default('disabled'),
+    AI_API_KEY: optionalString,
+    AI_MODEL: optionalString,
+    AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
+    AI_COMMENTARY_BATCH_SIZE: z.coerce.number().int().min(1).max(10).default(5),
+    AI_COMMENTARY_ENABLED: z
+      .enum(['true', 'false'])
+      .optional()
+      .default('true')
+      .transform((val) => val === 'true'),
   })
   .superRefine((data, ctx) => {
     if ((data.ADMIN_EMAIL && !data.ADMIN_PASSWORD) || (!data.ADMIN_EMAIL && data.ADMIN_PASSWORD)) {

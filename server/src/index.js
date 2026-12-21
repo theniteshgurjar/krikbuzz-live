@@ -1,7 +1,11 @@
 import http from 'node:http';
+import { createAskMatchService } from './ai/askMatch.js';
+import { createModerationService } from './ai/moderation.js';
+import { createAiProvider } from './ai/provider.js';
 import { createApp } from './app.js';
 import { connectDb, disconnectDb, ensureIndexes } from './config/db.js';
 import { loadEnv } from './config/env.js';
+import { AiJob } from './models/AiJob.js';
 import { Ball, syncBallRetentionIndex } from './models/Ball.js';
 import { ChatMessage } from './models/ChatMessage.js';
 import { Match } from './models/Match.js';
@@ -26,11 +30,12 @@ import {
 } from './simulator/simulatorService.js';
 import { logger } from './utils/logger.js';
 import { createWebSocketHub } from './websocket/hub.js';
+import { createAiWorker } from './workers/aiWorker.js';
 
 async function bootstrap() {
   const env = loadEnv();
   await connectDb(env.MONGODB_URI);
-  await ensureIndexes([User, Team, Player, Match, Ball, MatchResult, Prediction, ChatMessage]);
+  await ensureIndexes([User, Team, Player, Match, Ball, MatchResult, Prediction, ChatMessage, AiJob]);
   const ttlInfo = await syncBallRetentionIndex(env.BALL_RETENTION_DAYS);
   logger.info(ttlInfo, 'Ball retention policy synced');
   await seedAdminFromEnv(env);
@@ -38,12 +43,48 @@ async function bootstrap() {
   await ensureDemoMatch(env.DEMO_MATCH_ID);
   await recoverUnsettledPredictions(env.DEMO_MATCH_ID);
 
+  const aiProvider = createAiProvider(env);
+  const moderateMessage = createModerationService(aiProvider);
+  const askMatch = createAskMatchService(aiProvider);
+
   let wsHub = null;
+  const aiWorker = createAiWorker({
+    aiProvider,
+    batchSize: env.AI_COMMENTARY_BATCH_SIZE,
+    enabled: env.AI_COMMENTARY_ENABLED,
+    onCommentaryReady: (matchId, evt) => {
+      if (wsHub) wsHub.publishEvent(matchId, evt);
+    },
+    onSummaryReady: (matchId, evt) => {
+      if (wsHub) wsHub.publishEvent(matchId, evt);
+    },
+  });
+
   const simulatorService = createSimulatorService({
-    onBallCommitted: async ({ ball, events }) => {
+    onBallCommitted: async ({ ball, events, previousCycle }) => {
+      const serialized = serializeBall(ball);
+      // 1. Broadcast committed ball FIRST — never blocked by AI or settlement!
       if (wsHub) {
-        wsHub.publishBall(serializeBall(ball));
+        wsHub.publishBall(serialized);
       }
+      // 2. Enqueue async AI commentary job (non-blocking).
+      aiWorker.enqueueCommentary(serialized).catch((err) => {
+        logger.error({ err, seq: ball.seq }, 'Failed to enqueue AI commentary job');
+      });
+      // 3. Enqueue AI innings summary (G2) when an innings ends.
+      if (events?.inningsCompleted && events.completedInningsState) {
+        aiWorker
+          .enqueueInningsSummary({
+            matchId: ball.matchId,
+            matchCycle: previousCycle,
+            inningsNumber: events.completedInningsNumber,
+            inningsState: events.completedInningsState,
+          })
+          .catch((err) => {
+            logger.error({ err, matchCycle: previousCycle }, 'Failed to enqueue innings summary');
+          });
+      }
+      // 4. Settle completed over predictions idempotently.
       if (events?.overCompleted && events.completedOverInfo) {
         const { matchCycle, innings, over, incompleteOver } = events.completedOverInfo;
         try {
@@ -84,6 +125,8 @@ async function bootstrap() {
 
   const app = createApp(env, {
     simulatorService,
+    moderateMessage,
+    askMatch,
     onChatBroadcast: (matchId, eventObj) => {
       if (wsHub) wsHub.publishEvent(matchId, eventObj);
     },
@@ -92,10 +135,14 @@ async function bootstrap() {
   wsHub = createWebSocketHub(server);
 
   server.listen(env.PORT, () => {
-    logger.info({ port: env.PORT, env: env.NODE_ENV }, 'Krikbuzz Live server listening');
+    logger.info(
+      { port: env.PORT, env: env.NODE_ENV, aiProvider: aiProvider.providerName },
+      'Krikbuzz Live server listening',
+    );
     if (env.SIMULATOR_ENABLED) {
       scheduler.start();
     }
+    aiWorker.start();
   });
 
   let shuttingDown = false;
@@ -105,6 +152,7 @@ async function bootstrap() {
     logger.info({ signal }, 'Graceful shutdown initiated');
 
     await scheduler.stop();
+    await aiWorker.stop();
     await wsHub.close();
     await new Promise((resolve) => {
       server.close(() => resolve());

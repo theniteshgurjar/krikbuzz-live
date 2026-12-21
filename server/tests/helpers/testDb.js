@@ -56,6 +56,12 @@ export function makeTestEnv(overrides = {}) {
     SIMULATOR_INTERVAL_MS: 2500,
     DEMO_MATCH_ID: 'demo',
     BALL_RETENTION_DAYS: 3,
+    AI_PROVIDER: 'disabled',
+    AI_API_KEY: undefined,
+    AI_MODEL: undefined,
+    AI_TIMEOUT_MS: 5000,
+    AI_COMMENTARY_BATCH_SIZE: 5,
+    AI_COMMENTARY_ENABLED: true,
     ...overrides,
   });
 }
