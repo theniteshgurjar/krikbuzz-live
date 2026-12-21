@@ -224,7 +224,7 @@ erDiagram
 - **Why keep `snapshot` + player stats on `Match`?** Single-document O(1) reads for the home page, scoreboard, and Ask the Match without scanning thousands of balls per request.
 - **How do we prevent drift?** Every ball updates `Match` and inserts `Ball` inside the **same MongoDB transaction**. A reconciliation test/script recomputes totals from raw `Ball` documents for a `matchCycle` and asserts exact equality.
 - **Why derive leaderboard from `SETTLED` predictions?** Zero risk of double-awarding points into a mutable user total after crashes or retries. When fan count grows large, a materialized read-cache with periodic reconciliation can be added.
-- **Keeping `Ball` docs lean:** Because `demo` generates ~34,560 balls/day (~1.4M docs over 41 days), keep `Ball` payloads compact (no redundant team rosters or full scorecards per ball). See cost/storage notes in `IMPLEMENTATION_PLAN.md`.
+- **Keeping `Ball` docs lean & 3-day rolling TTL:** Because `demo` generates ~34,560 balls/day (measured **`avgObjSize = 440 B`**), keeping all 41 days raw would exceed Atlas M0's 512 MB cap. Raw `Ball` documents use a configurable TTL index (`BALL_RETENTION_DAYS=3`, ~103k balls / ~70–85 MB total including indexes & commentary — ~15% of Atlas M0; `0` disables TTL). **`Match.lastSeq`** and **`MatchResult` archives** are **never** deleted by this TTL, so sequence monotonicity and match history remain permanent.
 
 ---
 

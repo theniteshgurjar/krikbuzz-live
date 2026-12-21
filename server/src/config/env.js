@@ -21,6 +21,15 @@ const envSchema = z
     ADMIN_EMAIL: optionalString.pipe(z.string().email().optional()),
     ADMIN_PASSWORD: optionalString.pipe(z.string().min(8).optional()),
     ADMIN_NAME: z.string().min(1).default('Match Admin'),
+    SIMULATOR_ENABLED: z
+      .enum(['true', 'false'])
+      .optional()
+      .default('true')
+      .transform((val) => val === 'true'),
+    SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(500).max(2900).default(2500),
+    DEMO_MATCH_ID: z.string().trim().min(1).max(40).default('demo'),
+    // Rolling retention for raw Ball documents (0 = keep forever).
+    BALL_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).default(3),
   })
   .superRefine((data, ctx) => {
     if ((data.ADMIN_EMAIL && !data.ADMIN_PASSWORD) || (!data.ADMIN_EMAIL && data.ADMIN_PASSWORD)) {

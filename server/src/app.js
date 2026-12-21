@@ -4,11 +4,12 @@ import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
+import { createMatchRouter } from './routes/matchRoutes.js';
 
 /**
  * Builds the Express application without opening a port (reusable for Supertest).
  */
-export function createApp(env, { mountExtraRoutes } = {}) {
+export function createApp(env, { simulatorService = null, mountExtraRoutes } = {}) {
   const app = express();
 
   // Trust reverse proxy headers (required for accurate IP rate limiting in production).
@@ -38,6 +39,9 @@ export function createApp(env, { mountExtraRoutes } = {}) {
   // Mandatory API routes
   app.use('/api/health', createHealthRouter());
   app.use('/api/auth', createAuthRouter(env));
+  if (simulatorService) {
+    app.use('/api/matches', createMatchRouter(env, { simulatorService }));
+  }
 
   if (typeof mountExtraRoutes === 'function') {
     mountExtraRoutes(app);

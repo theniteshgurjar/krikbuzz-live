@@ -52,6 +52,10 @@ export function makeTestEnv(overrides = {}) {
     ADMIN_EMAIL: undefined,
     ADMIN_PASSWORD: undefined,
     ADMIN_NAME: 'Match Admin',
+    SIMULATOR_ENABLED: false,
+    SIMULATOR_INTERVAL_MS: 2500,
+    DEMO_MATCH_ID: 'demo',
+    BALL_RETENTION_DAYS: 3,
     ...overrides,
   });
 }
