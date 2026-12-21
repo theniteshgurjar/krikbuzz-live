@@ -44,6 +44,25 @@
 - **Actual test results:** `2` test files passed, `12/12` tests passed (7.95 s). `npm audit --omit=dev`: `0` vulnerabilities.
 - **Human review status:** Pending developer review before Phase 2.
 
+### 2026-12-21 — Phase 2: Cricket Simulation Engine & Match Lifecycle
+- **AI-assisted tasks:**
+  - Built 4 illustrative simulated squads (`IND`, `AUS`, `ENG`, `RSA`, 11 players each, ≥6 bowlers) and 6-fixture rotating schedule (`teams.js`).
+  - Built pure deterministic T20 simulation engine (`engine.js`) with seeded mulberry32 PRNG, exact spec outcome weights, extras (`WD`/`NB`), free-hit protection, strike rotation, bowler rotation (max 4 overs, no consecutive overs), chase/tie/rollover logic preserving monotonic `seq`, and raw-ball reconciliation helper.
+  - Added Mongoose models (`Team`, `Player`, `Match`, lean `Ball`, `MatchResult`), hydration serializer (`matchSerializer.js`), transactional serialized simulator service (`simulatorService.js`) with in-process mutex, and non-overlapping `setTimeout` scheduler (`scheduler.js`).
+  - Implemented `GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls?since=<seq>`, `GET /api/matches/:id/history`, and admin-only `POST /api/matches/:id/simulate`.
+  - Fixed Mongoose 9 deprecation (`new: true` → `returnDocument: 'after'`).
+- **Actual test results:** `4` test files, `27/27` tests passed (`engine.test.js`, `simulator.test.js`, `auth.test.js`, `health.test.js`). Measured stored `Ball` size: `avgObjSize = 440 B` (50-doc sample).
+- **Human review status:** Pending developer review before Phase 3.
+
+### 2026-12-21 — Phase 2 TTL Addendum & Phase 3: Native WebSocket Hub & Replay
+- **AI-assisted tasks:**
+  - Added configurable 3-day rolling TTL index on `Ball.createdAt` (`BALL_RETENTION_DAYS=3`, `syncBallRetentionIndex()` using `Ball.db.db.command` for `collMod`) so MongoDB Atlas M0 (512 MB free) stays well within quota (~15%) past Jan 31, 2027 without ever deleting `Match.lastSeq` or `MatchResult` archives.
+  - Installed `ws` (`^8.18.0`) and built `server/src/websocket/hub.js` implementing `/ws?matchId=<id>&since=<seq>`, pre-serialized single-pass fan-out, heartbeat ping/pong, malformed query rejection, backpressure limits (`bufferedAmount`, `replayBuffer`), and atomic `REPLAYING → DRAINING → LIVE` replay buffering.
+  - Created `scripts/load-test.js` (measuring commit→client latency + clock-skew-independent fan-out spread).
+  - Caught and fixed a real race condition via `ws.test.js`: attaching `ws` listeners *before* `await Match.findOne(...)` prevents immediate client messages/pongs/closes from being dropped.
+- **Actual test results:** Full suite passed `5/5` files, `33/33` tests (`24.20s`), local 50-client test `maxCommitToAll50Ms = 32ms` across 5 deliveries (zero missing, zero dupes, zero out-of-order). `simulator.test.js` TTL index sync (`3 → 7 → 0` days) passed.
+- **Human review status:** Pending developer review before Phase 4.
+
 ---
 
 ## Known Limitations (Updated Per Phase)
