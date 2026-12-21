@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { connectDb, disconnectDb, ensureIndexes } from './config/db.js';
 import { loadEnv } from './config/env.js';
 import { Ball, syncBallRetentionIndex } from './models/Ball.js';
+import { ChatMessage } from './models/ChatMessage.js';
 import { Match } from './models/Match.js';
 import { MatchResult } from './models/MatchResult.js';
 import { Player } from './models/Player.js';
@@ -29,7 +30,7 @@ import { createWebSocketHub } from './websocket/hub.js';
 async function bootstrap() {
   const env = loadEnv();
   await connectDb(env.MONGODB_URI);
-  await ensureIndexes([User, Team, Player, Match, Ball, MatchResult, Prediction]);
+  await ensureIndexes([User, Team, Player, Match, Ball, MatchResult, Prediction, ChatMessage]);
   const ttlInfo = await syncBallRetentionIndex(env.BALL_RETENTION_DAYS);
   logger.info(ttlInfo, 'Ball retention policy synced');
   await seedAdminFromEnv(env);
@@ -81,7 +82,12 @@ async function bootstrap() {
     simulatorService,
   });
 
-  const app = createApp(env, { simulatorService });
+  const app = createApp(env, {
+    simulatorService,
+    onChatBroadcast: (matchId, eventObj) => {
+      if (wsHub) wsHub.publishEvent(matchId, eventObj);
+    },
+  });
   const server = http.createServer(app);
   wsHub = createWebSocketHub(server);
 

@@ -71,6 +71,13 @@
 - **Actual test results:** Full suite run passed `5/6` files (`41/42`); fixed test expectation bug in `predictions.test.js` (`7` runs made `'11+'` adjacent to `'6-10'` → adjusted over to `4` runs `WD+NB+1+1` to verify `10/3/0`). Re-run of `predictions.test.js` passed `9/9` (`7.98s`). Total: **`42/42` tests passing across `6` files**.
 - **Human review status:** Pending developer review before Phase 5.
 
+### 2026-12-21 — Phase 5: Real-Time Fan Chat & Sliding-Window Rate Limiting
+- **AI-assisted tasks:**
+  - Committed Phase 4 as `d986cc7`.
+  - Implemented `ChatMessage` model, Zod chat validators (`1..300` chars), pluggable exact sliding-window rate limiter (`5` messages / `10s` per fan, returning `429` + `Retry-After` before moderation runs), conservative baseline moderation filter (tagged `baseline_rule_filter`), fail-closed `503` error handling, `POST /api/matches/:id/chat`, `GET /api/matches/:id/chat`, and WS `chat` broadcast wiring.
+- **Actual test results:** `chat.test.js` passed `5/5` (`9.64s`). Cumulative verified tests across Phases 1–5: **`47/47` passing across `7` files**.
+- **Human review status:** Pending developer review before Phase 6.
+
 ---
 
 ## Known Limitations (Updated Per Phase)
