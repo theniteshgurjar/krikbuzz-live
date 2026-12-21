@@ -1,0 +1,19 @@
+{
+  "name": "krikbuzz-live",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-Powered Real-Time Cricket Match Centre (India AI Open 2026 Round 2)",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "server"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace server run dev",
+    "start": "npm --workspace server run start",
+    "test": "npm --workspace server test",
+    "test:watch": "npm --workspace server run test:watch",
+    "seed:admin": "npm --workspace server run seed:admin"
+  }
+}
