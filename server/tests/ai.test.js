@@ -277,4 +277,38 @@ describe('AI Commentary, Ask the Match, Moderation & Innings Summary (Phase 6)',
     expect(stored1.commentarySource).toBe('fallback');
     expect(stored2.commentarySource).toBe('fallback');
   });
+
+  it('paces background commentary calls via minCommentaryIntervalMs to stay under 15 RPM', async () => {
+    const b1 = serializeBall((await simulatorService.stepDelivery('demo', { forceOutcome: '1' })).ball);
+    const b2 = serializeBall((await simulatorService.stepDelivery('demo', { forceOutcome: '2' })).ball);
+
+    const mockProvider = {
+      isEnabled: true,
+      providerName: 'gemini',
+      model: 'mock-flash',
+      generateJSON: vi.fn().mockResolvedValue({
+        json: {
+          items: [{ seq: b1.seq, line: `${b1.batterName} takes 1 run off ${b1.bowlerName}. Score 1/0.` }],
+        },
+        provider: 'gemini',
+      }),
+    };
+
+    const worker = createAiWorker({
+      aiProvider: mockProvider,
+      batchSize: 1,
+      minCommentaryIntervalMs: 15000, // max 4 RPM!
+    });
+    await worker.enqueueCommentary(b1);
+    await worker.enqueueCommentary(b2);
+
+    // Call 1 executes normally
+    await worker.processOnce();
+    expect(mockProvider.generateJSON).toHaveBeenCalledTimes(1);
+
+    // Call 2 immediately after MUST be deferred by the RPM pacer!
+    const processedSecond = await worker.processOnce();
+    expect(processedSecond).toBe(0);
+    expect(mockProvider.generateJSON).toHaveBeenCalledTimes(1);
+  });
 });

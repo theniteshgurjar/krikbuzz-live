@@ -37,7 +37,9 @@ const envSchema = z
     AI_API_KEY: optionalString,
     AI_MODEL: optionalString,
     AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(15000),
-    AI_COMMENTARY_BATCH_SIZE: z.coerce.number().int().min(1).max(10).default(5),
+    AI_COMMENTARY_BATCH_SIZE: z.coerce.number().int().min(1).max(12).default(8),
+    // Minimum spacing between LLM commentary calls (15000ms = max 4 RPM, leaving 11 RPM for Chat/Ask!).
+    AI_COMMENTARY_MIN_INTERVAL_MS: z.coerce.number().int().min(0).max(120000).default(15000),
     AI_COMMENTARY_ENABLED: z
       .enum(['true', 'false'])
       .optional()

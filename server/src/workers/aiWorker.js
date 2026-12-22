@@ -18,8 +18,9 @@ import { extractInningsFacts, generateInningsHighlights } from '../ai/inningsSum
  */
 export function createAiWorker({
   aiProvider,
-  batchSize = 5,
-  pollIntervalMs = 1500,
+  batchSize = 8,
+  pollIntervalMs = 2000,
+  minCommentaryIntervalMs = 0, // e.g., 15000ms in prod caps commentary at max 4 RPM!
   enabled = true,
   quotaCooldownMs = 5 * 60 * 1000, // 5 min pause on 429 so interactive Chat Mod & Ask keep quota!
   onCommentaryReady = null,
@@ -29,6 +30,7 @@ export function createAiWorker({
   let running = false;
   let processing = false;
   let commentaryCooldownUntil = 0;
+  let lastCommentaryCallAt = 0;
 
   const stats = {
     llmCommentaryCount: 0,
@@ -109,6 +111,48 @@ export function createAiWorker({
   }
 
   async function processCommentaryBatch() {
+    // Hard RPM pacer applies only when LLM commentary calls are eligible (not during cooldown fallback).
+    const inCooldown = Date.now() < commentaryCooldownUntil;
+    if (
+      !inCooldown &&
+      aiProvider?.isEnabled &&
+      minCommentaryIntervalMs > 0 &&
+      lastCommentaryCallAt > 0 &&
+      Date.now() - lastCommentaryCallAt < minCommentaryIntervalMs
+    ) {
+      return 0;
+    }
+
+    // Collapse stale backlog older than 3 batches to fallback FIRST so live commentary stays fresh.
+    if (aiProvider?.isEnabled) {
+      const backlogCount = await AiJob.countDocuments({ type: 'COMMENTARY', status: 'PENDING' });
+      if (backlogCount > batchSize * 3) {
+        const staleJobs = await claimJobs('COMMENTARY', Math.min(20, backlogCount - batchSize));
+        for (const stale of staleJobs) {
+          const fallbackText = buildFallbackCommentary(stale.payload);
+          await Ball.updateOne(
+            { matchId: stale.matchId, seq: stale.seq },
+            { $set: { commentary: fallbackText, commentarySource: 'fallback' } },
+          );
+          await AiJob.updateOne(
+            { _id: stale._id },
+            { $set: { status: 'DONE', lastError: 'stale_backlog_fallback' } },
+          );
+          stats.fallbackCommentaryCount += 1;
+          if (typeof onCommentaryReady === 'function') {
+            onCommentaryReady(stale.matchId, {
+              type: 'commentary',
+              matchId: stale.matchId,
+              seq: stale.seq,
+              matchCycle: stale.matchCycle,
+              commentary: fallbackText,
+              source: 'fallback',
+            });
+          }
+        }
+      }
+    }
+
     const jobs = await claimJobs('COMMENTARY', batchSize);
     if (jobs.length === 0) return 0;
 
@@ -137,6 +181,10 @@ export function createAiWorker({
         }
       }
       return jobs.length;
+    }
+
+    if (aiProvider?.isEnabled) {
+      lastCommentaryCallAt = Date.now();
     }
 
     const balls = jobs.map((j) => j.payload);

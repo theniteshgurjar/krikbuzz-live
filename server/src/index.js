@@ -74,6 +74,7 @@ async function bootstrap() {
   const aiWorker = createAiWorker({
     aiProvider,
     batchSize: env.AI_COMMENTARY_BATCH_SIZE,
+    minCommentaryIntervalMs: env.AI_COMMENTARY_MIN_INTERVAL_MS,
     enabled: env.AI_COMMENTARY_ENABLED,
     onCommentaryReady: (matchId, evt) => {
       eventBus.publish(matchId, evt).catch((err) => {
