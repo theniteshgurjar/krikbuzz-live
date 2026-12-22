@@ -9,9 +9,11 @@
 
 ## Live Deployment & Test Accounts
 
-- **Live URL:** *(Add after deploying — see [Deployment Guide](#deployment-minimal--free-cost) below)*
-- **Admin test login:** Configure securely via `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment variables (never committed to Git).
+- **Live URL:** **https://krikbuzz-live-50wv.onrender.com** *(same-origin HTTPS + native `wss://` on Render Singapore, connected to MongoDB Atlas M0 Mumbai + Gemini `gemini-3.1-flash-lite`)*
+- **Admin test login:** Configured securely via `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment variables (never committed to Git).
 - **Fan test account:** Anyone can create a fan account via **Sign In → Create Account** (`POST /api/auth/signup`). Watching the live match requires **no login**.
+
+> **Uptime note:** Currently running on Render Free (sleeps after 15 min idle if unvisited; upgradeable 1-click to Render Starter $7/mo for zero-sleep uptime through Jan 31, 2027 with the exact same URL).
 
 ---
 
@@ -21,7 +23,7 @@
 |---|---|---|
 | **M1** Auth & RBAC (`fan` / `admin`) | Verified | bcryptjs, HS256 JWT, DB role re-check, rate limiting, no signup escalation |
 | **M2** Live feed & T20 simulation engine | Verified | Always-live `demo` ID, 2.5 s tick, monotonic `seq`, 3-day rolling Ball TTL, reconciled stats |
-| **M3** Native WebSocket & replay | Verified (local) | `/ws?matchId=<id>&since=<seq>`, `REPLAYING → DRAINING → LIVE`, 50-client local max **32 ms**; live URL load test pending deploy |
+| **M3** Native WebSocket & replay | Verified (live!) | 50-client live `wss://` test **PASS**: 500/500 received, 0 missing/dupes/out-of-order, median `74ms`, p95 `288ms`, max `934ms` |
 | **M4** Predictions & leaderboard | Verified | `0-5`/`6-10`/`11+`, atomic `Match.predWriteToken` lock, idempotent settlement, `VOID` incomplete overs |
 | **M5** Fan chat & moderation | Verified | Real-time WS broadcast, exact `5 msgs / 10 s` (`429`), abuse blocked (`422`), fail-closed (`503`) |
 | **M6** Grounded AI features | Verified | Async micro-batched commentary (`llm` vs `fallback`), 10-tool **Ask the Match** w/ refusal, injection-resistant moderation |

@@ -54,11 +54,33 @@
 - **Secret scan (`git grep` regex for API keys & Atlas SRV URIs):** `NO_SECRETS_FOUND`.
 - **Production build (`npm run build`):** Built cleanly in `3.66s` (`index.html` 0.62 kB gzip, CSS 6.69 kB gzip, JS 196.40 kB gzip).
 
+### 3. Live Production 50-Client `wss://` Load Test (`scripts/load-test.js`)
+- **Target:** `wss://krikbuzz-live-50wv.onrender.com/ws?matchId=demo` (Render Free, Singapore → Windows client, India)
+- **Date:** December 22, 2026
+- **Command:** `node scripts/load-test.js --url=wss://krikbuzz-live-50wv.onrender.com/ws --matchId=demo --clients=50 --duration=25`
+- **Connected clients:** `50`
+- **Distinct `seq`s observed:** `10`
+- **Expected / Actual unique deliveries:** `500 / 500`
+- **Missing / Duplicates / Out-of-order:** `0 / 0 / 0`
+- **Commit→Client latency:** `median=74ms`, `p95=288ms`, `p99=552ms`, **`max=934ms`** *(≤ 1,000 ms requirement)*
+- **Fan-out spread per `seq`:** `median=410ms`, `p95=867ms`, `max=867ms`
+- **Verdict:** **`PASS`**
+- *Note:* Render Free shares 0.1 vCPU, which leaves little margin below 1,000 ms on tail spikes; upgrading to Render Starter (0.5 vCPU) before final judging gives substantially more headroom.
+
+### 4. Live Production Smoke & Reconnect Replay Probes (`https://krikbuzz-live-50wv.onrender.com`)
+- `GET /api/health` → `200` (`345ms`), `{"status":"ok"}`
+- `GET /` (SPA) → `200` (`390ms`)
+- `GET /api/matches` → `200` (`232ms`), live `demo` (`IND-AUS`, `status: "LIVE"`)
+- `POST /api/matches/demo/ask` (`"Who is the top scorer?"`) → `200` (`1199ms`), `routingProvider: "gemini"`, `toolsUsed: ["getTopScorer"]`, `grounded: true`, `asOfSeq: 26`
+- `POST /api/matches/demo/ask` (`"What is the weather at the stadium?"`) → `200` (`1582ms`), `refused: true`, `routingProvider: "gemini"`
+- `GET /api/matches/demo/balls?since=67` → `200`, returned `[68, 69, 70, 71, 72]`, live Gemini commentary verified (`llm:68`, `llm:69`)
+- `WS /ws?matchId=demo&since=67` → received `[68, 69, 70, 71, 72, 73, 74]` (`strictlyConsecutive=true`)
+- `GET /manifest.webmanifest` & `GET /sw.js` → `200`
+
 ---
 
-## Pending Verification (Requires Live Deployment / Next Phase)
-- [ ] `node scripts/load-test.js --url=wss://<LIVE_HOST>/ws --matchId=demo --clients=50 --duration=20` against production HTTPS/WSS origin
-- [ ] 30-second client disconnect + reconnect replay test against production
+## Pending Verification (Remaining Before Dec 27)
 - [ ] Live Incognito browser & mobile phone visual verification (desktop + mobile viewport)
-- [ ] Live LLM smoke test with a configured Gemini / Groq API key
-- [ ] Playwright E2E automated browser workflow suite
+- [ ] Optional: upgrade Render Free → Starter ($7/mo) + re-run 50-client test for lower tail latency and zero-sleep uptime through Jan 31, 2027
+- [ ] Optional: live end-to-end check of signup, prediction settlement, and chat `422`/`429` on production URL
+- [ ] Playwright E2E automated browser workflow suite (optional)

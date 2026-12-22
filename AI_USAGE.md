@@ -121,6 +121,16 @@
   - Completed final local audit, secret scan (`NO_SECRETS_FOUND`), and submission readiness checklist (keeping deployment, GitHub push, and competition submission strictly for the developer to perform manually).
 - **Human review status:** Developer to deploy live URL, run remote 50-client `scripts/load-test.js`, push to a public GitHub repo created after Dec 21, and submit before **Dec 27, 2026, 11:59 PM IST**.
 
+### 2026-12-22 — Live Deployment & Production Verification (Render + Atlas + Gemini)
+- **Live URL:** `https://krikbuzz-live-50wv.onrender.com` (Docker, Singapore region, MongoDB Atlas M0 Mumbai, Gemini `gemini-3.1-flash-lite`).
+- **Actual live verification results:**
+  - `GET /api/health` (`200`, `{"status":"ok"}`), SPA (`200`), PWA manifest & service worker (`200`).
+  - Live Gemini `POST /api/matches/demo/ask` grounded answer (`1199ms`, `getTopScorer`) and weather refusal (`1582ms`).
+  - Live Gemini commentary confirmed (`llm:68`, `llm:69`).
+  - Live REST & WS reconnect replay (`since=67` → `[68..74]`, strictly consecutive, 0 gaps/dupes).
+  - Real 50-client `wss://` load test: **PASS** — `500/500` delivered, `0` missing/dupes/out-of-order, `median=74ms`, `p95=288ms`, `max=934ms`.
+- **Human review status:** Verify in Incognito & mobile phone; decide whether to upgrade Render Free → Starter ($7/mo) before Dec 27 for guaranteed zero-sleep uptime through Jan 31, 2027.
+
 ---
 
 ## Known Limitations (Updated Per Phase)
