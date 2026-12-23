@@ -131,6 +131,15 @@
   - Real 50-client `wss://` load test: **PASS** — `500/500` delivered, `0` missing/dupes/out-of-order, `median=74ms`, `p95=288ms`, `max=934ms`.
 - **Human review status:** Verify in Incognito & mobile phone; decide whether to upgrade Render Free → Starter ($7/mo) before Dec 27 for guaranteed zero-sleep uptime through Jan 31, 2027.
 
+### 2026-12-23 — Fixed-Viewport UI, Commentary Fallback Fixes, Prediction Toasts & Wicket Push (B3)
+- **AI-assisted tasks:**
+  - Redesigned frontend into a fixed-viewport `h-dvh` app shell with internal scrolling across Commentary, Chat, Ask AI, Predictions, Scorecard, Leaderboard, and History so controls never scroll off-screen; removed all emojis across frontend components in favor of crisp Lucide icons and numbered rank pills.
+  - Diagnosed stuck `pending(null)` commentary on live Render (`1341..1352`): added stuck-`PROCESSING` job reclamation (`>45s`), drained up to `50` pending jobs immediately during `429` cooldown, tightened stale-backlog collapse to `batchSize * 2`, replaced `"— commentary updating…"` with instant grounded text, and raised `recentBalls` refresh limit (`24 → 120`).
+  - Upgraded `PredictionsPanel` (points/streak/exact stats strip, live over-progress lock bar, tactile bucket cards, vivid win/close/miss/void result cards) and added `prediction_result` WebSocket events + `ToastStack` alerts for wins (`+10`), close calls (`+3`), misses (`0`), and voids.
+  - Added Bonus **B3** Wicket alerts (in-app toast + opt-in browser `Notification` API toggle in header, deduplicated by `matchCycle + seq`).
+- **Actual verification results:** `npm run build` clean; `ai.test.js` + `simulator.test.js` (`15/15`) and `predictions.test.js` (`9/9`) passed.
+- **Human review status:** Approved by developer and pushed to `origin/main` for Render auto-redeploy.
+
 ---
 
 ## Known Limitations (Updated Per Phase)

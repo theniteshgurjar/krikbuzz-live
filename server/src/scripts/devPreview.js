@@ -126,6 +126,13 @@ async function main() {
         if (events.inningsCompleted) {
           voided = await voidUnstartedInningsPredictions({ matchId: ball.matchId, matchCycle, innings });
         }
+        if (settled.outcomes?.length > 0) {
+          wsHub?.publishEvent(ball.matchId, {
+            type: 'prediction_result',
+            matchId: ball.matchId,
+            outcomes: settled.outcomes,
+          });
+        }
         if (settled.settledCount > 0 || settled.voidedCount > 0 || voided > 0) {
           const lb = await getLeaderboard(ball.matchId);
           wsHub?.publishEvent(ball.matchId, { type: 'leaderboard', matchId: ball.matchId, leaderboard: lb.leaderboard });

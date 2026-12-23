@@ -29,7 +29,7 @@ export async function settleOverPredictions({
   });
 
   if (pending.length === 0) {
-    return { settledCount: 0, voidedCount: 0, actualRuns: null };
+    return { settledCount: 0, voidedCount: 0, actualRuns: null, outcomes: [] };
   }
 
   const balls = await Ball.find({ matchId, matchCycle, innings, over })
@@ -43,6 +43,7 @@ export async function settleOverPredictions({
 
   let settledCount = 0;
   let voidedCount = 0;
+  const outcomes = [];
 
   for (const pred of pending) {
     if (isIncomplete) {
@@ -59,7 +60,20 @@ export async function settleOverPredictions({
           },
         },
       );
-      if (res.modifiedCount > 0) voidedCount += 1;
+      if (res.modifiedCount > 0) {
+        voidedCount += 1;
+        outcomes.push({
+          userId: pred.userId.toString(),
+          matchCycle,
+          innings,
+          over,
+          bucket: pred.bucket,
+          status: 'VOID',
+          actualRuns,
+          actualBucket: null,
+          pointsAwarded: 0,
+        });
+      }
     } else {
       const { actualBucket, pointsAwarded } = scorePredictionBucket(pred.bucket, actualRuns);
       const res = await Prediction.updateOne(
@@ -75,11 +89,24 @@ export async function settleOverPredictions({
           },
         },
       );
-      if (res.modifiedCount > 0) settledCount += 1;
+      if (res.modifiedCount > 0) {
+        settledCount += 1;
+        outcomes.push({
+          userId: pred.userId.toString(),
+          matchCycle,
+          innings,
+          over,
+          bucket: pred.bucket,
+          status: 'SETTLED',
+          actualRuns,
+          actualBucket,
+          pointsAwarded,
+        });
+      }
     }
   }
 
-  return { settledCount, voidedCount, actualRuns };
+  return { settledCount, voidedCount, actualRuns, outcomes };
 }
 
 /**

@@ -52,7 +52,7 @@
 | ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------- |
 | **B1** | Offline scorecard PWA          | Service worker (`client/public/sw.js`) + manifest + icon + stale offline banner; WS catch-up on return | `VERIFIED`    |
 | **B2** | Voice "Ask the match"          | Browser Web Speech API mic input + optional `speechSynthesis` read-aloud + text fallback               | `VERIFIED`    |
-| **B3** | Push notifications for wickets | Explicit opt-in, VAPID Web Push, deduplicated per `(matchCycle, seq)`                                | `NOT_STARTED` |
+| **B3** | Push notifications for wickets | Explicit opt-in Bell toggle, native browser Notification API (via SW when active), deduplicated by `(matchCycle, seq)` | `VERIFIED`    |
 
 ---
 

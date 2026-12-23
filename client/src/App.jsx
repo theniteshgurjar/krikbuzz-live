@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  Bell,
+  BellOff,
   ClipboardList,
   Loader2,
   LogOut,
@@ -24,6 +26,7 @@ import LeaderboardView from './components/LeaderboardView.jsx';
 import PredictionsPanel from './components/PredictionsPanel.jsx';
 import ScoreboardHero from './components/ScoreboardHero.jsx';
 import ScorecardView from './components/ScorecardView.jsx';
+import ToastStack from './components/ToastStack.jsx';
 import { useMatchSocket } from './hooks/useMatchSocket.js';
 import { api, clearAuth, getStoredUser, saveAuth } from './services/api.js';
 
@@ -47,24 +50,89 @@ const BOTTOM_TABS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('live');
-  const [railTab, setRailTab] = useState('predict'); // single-focus desktop rail switcher: predict | chat | ask
+  const [railTab, setRailTab] = useState('predict');
   const [user, setUser] = useState(() => getStoredUser());
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [simulating, setSimulating] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(() => {
+    try {
+      return localStorage.getItem('krikbuzz_wicket_alerts') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
-  const handleSelectTab = (tabId) => {
-    setActiveTab(tabId);
-    setMenuOpen(false);
+  const pushToast = useCallback(
+    (toast) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [{ id, ...toast }, ...prev].slice(0, 3));
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, toast.kind === 'wicket' ? 4500 : 6000);
+
+      // Bonus B3: fire native browser Notification when opted in!
+      if (toast.push && wicketAlertsEnabled && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          if (navigator.serviceWorker?.controller) {
+            navigator.serviceWorker.ready
+              .then((reg) =>
+                reg.showNotification(`Krikbuzz Live · ${toast.title}`, {
+                  body: toast.message,
+                  icon: '/icon.svg',
+                  tag: `wicket-${id}`,
+                }),
+              )
+              .catch(() => {});
+          } else {
+            new Notification(`Krikbuzz Live · ${toast.title}`, {
+              body: toast.message,
+              icon: '/icon.svg',
+            });
+          }
+        } catch {
+          // ignore notification error
+        }
+      }
+    },
+    [wicketAlertsEnabled],
+  );
+
+  const toggleWicketAlerts = async () => {
+    if (wicketAlertsEnabled) {
+      setWicketAlertsEnabled(false);
+      try {
+        localStorage.setItem('krikbuzz_wicket_alerts', 'false');
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    if (typeof Notification === 'undefined') {
+      pushToast({ kind: 'void', title: 'Alerts On (In-App)', message: 'Wicket banners will appear live inside the app.' });
+      setWicketAlertsEnabled(true);
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    const granted = perm === 'granted';
+    setWicketAlertsEnabled(granted);
+    try {
+      localStorage.setItem('krikbuzz_wicket_alerts', String(granted));
+    } catch {
+      // ignore
+    }
+    pushToast({
+      kind: granted ? 'win' : 'void',
+      title: granted ? 'Wicket Push Alerts Enabled' : 'In-App Alerts Only',
+      message: granted
+        ? 'You will get browser alerts whenever a wicket falls!'
+        : 'Browser notifications were blocked; in-app wicket banners stay active.',
+    });
   };
 
   const {
@@ -81,9 +149,24 @@ export default function App() {
     lastSeq,
     lastUpdatedAt,
     announcement,
+    predictionVersion,
     manualReload,
     refreshMatchDetail,
-  } = useMatchSocket('demo');
+  } = useMatchSocket('demo', { currentUserId: user?.id || null, onNotify: pushToast });
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    setMenuOpen(false);
+  };
 
   const handleAuthSuccess = (token, loggedInUser) => {
     saveAuth(token, loggedInUser);
@@ -113,130 +196,113 @@ export default function App() {
     : balls;
 
   return (
-    <div className="min-h-screen bg-[#F3F5F8] pb-20 text-[#0F172A] md:pb-10">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F4F6FA] text-[#0F172A]">
       {/* Throttled polite ARIA live region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
 
-      {/* Crisp sticky top header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0E1F2E] text-[#10B981]">
+      {/* Compact single-row header */}
+      <header className="shrink-0 border-b border-[#E2E8F0] bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3.5 py-2 sm:px-4">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F172A] text-[#10B981]">
               <Radio className="h-4 w-4" />
             </div>
-            <div className="leading-tight">
-              <span className="font-display text-lg font-extrabold tracking-tight text-[#0F172A]">
-                Krikbuzz <span className="text-[#0D9488]">Live</span>
-              </span>
-              <span className="hidden text-[10px] font-medium text-[#64748B] sm:block">
-                Simulated T20 Match Centre
-              </span>
-            </div>
+            <span className="font-display text-lg font-extrabold tracking-tight text-[#0F172A]">
+              Krikbuzz <span className="text-[#059669]">Live</span>
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Desktop inline navigation — single compact header row! */}
+          <nav aria-label="Match sections" className="hidden items-center gap-0.5 md:flex">
+            {TABS.map(({ id, label, Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleSelectTab(id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[#0F172A] text-white'
+                      : 'text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleWicketAlerts}
+              aria-label={wicketAlertsEnabled ? 'Disable wicket push notifications' : 'Enable wicket push notifications'}
+              title={wicketAlertsEnabled ? 'Wicket push alerts ON' : 'Enable wicket push alerts'}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition ${
+                wicketAlertsEnabled
+                  ? 'border-[#059669]/40 bg-[#ECFDF5] text-[#059669]'
+                  : 'border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              {wicketAlertsEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+            </button>
             {user ? (
               <>
-                <div className="hidden items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs sm:inline-flex">
-                  <UserCircle2 className="h-4 w-4 text-[#0D9488]" />
-                  <span className="max-w-[120px] truncate font-semibold text-[#0F172A]">{user.name}</span>
-                  {user.role === 'admin' && (
-                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold text-[#92400E] uppercase">
-                      Admin
-                    </span>
-                  )}
+                <div className="hidden items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs sm:inline-flex">
+                  <UserCircle2 className="h-4 w-4 text-[#059669]" />
+                  <span className="max-w-[96px] truncate font-semibold text-[#0F172A]">{user.name}</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleLogout}
                   aria-label="Sign out"
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#475569] hover:bg-[#F8FAFC]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Sign out</span>
                 </button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="min-h-[36px] rounded-xl bg-[#0E1F2E] px-3.5 text-xs font-semibold text-white transition hover:bg-[#163046]"
+                className="h-8 rounded-xl bg-[#0F172A] px-3 text-xs font-semibold text-white transition hover:bg-[#1E293B]"
               >
                 Sign in
               </button>
             )}
 
-            {/* Mobile hamburger button */}
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={menuOpen}
               aria-controls="mobile-nav-drawer"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] transition hover:bg-[#F8FAFC] md:hidden"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] md:hidden"
             >
-              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
           </div>
         </div>
-
-        {/* Desktop navigation bar (hidden on mobile — replaced by hamburger drawer) */}
-        <nav
-          aria-label="Match sections"
-          className="mx-auto hidden max-w-6xl gap-1 border-t border-[#F1F5F9] px-4 py-1.5 md:flex"
-        >
-          {TABS.map(({ id, label, Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => handleSelectTab(id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? 'bg-[#0E1F2E] text-white'
-                    : 'text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-              </button>
-            );
-          })}
-        </nav>
       </header>
 
-      {/* Mobile slide-over hamburger menu drawer */}
+      {/* Mobile slide-over hamburger drawer */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
-          <div
-            className="fixed inset-0 bg-[#0F172A]/45 backdrop-blur-[1px]"
-            onClick={() => setMenuOpen(false)}
-          />
-          <aside
-            id="mobile-nav-drawer"
-            className="fixed top-0 right-0 bottom-0 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl"
-          >
+          <div className="fixed inset-0 bg-[#0F172A]/45 backdrop-blur-[1px]" onClick={() => setMenuOpen(false)} />
+          <aside id="mobile-nav-drawer" className="fixed top-0 right-0 bottom-0 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-3">
               <span className="font-display text-base font-extrabold text-[#0F172A]">
-                Krikbuzz <span className="text-[#0D9488]">Live</span>
+                Krikbuzz <span className="text-[#059669]">Live</span>
               </span>
-              <button
-                type="button"
-                onClick={() => setMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
-              >
+              <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation menu" className="rounded-lg p-1.5 text-[#64748B]">
                 <X className="h-5 w-5" />
               </button>
             </div>
-
             <div className="flex-1 space-y-1 overflow-y-auto p-3">
-              <p className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-[#94A3B8] uppercase">
-                Match centre
-              </p>
               {TABS.map(({ id, label, Icon }) => {
                 const active = activeTab === id;
                 return (
@@ -244,10 +310,8 @@ export default function App() {
                     key={id}
                     type="button"
                     onClick={() => handleSelectTab(id)}
-                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
-                      active
-                        ? 'bg-[#0E1F2E] text-white'
-                        : 'text-[#334155] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold ${
+                      active ? 'bg-[#0F172A] text-white' : 'text-[#334155] hover:bg-[#F1F5F9]'
                     }`}
                   >
                     <Icon className={`h-4 w-4 ${active ? 'text-[#10B981]' : 'text-[#64748B]'}`} />
@@ -256,29 +320,19 @@ export default function App() {
                 );
               })}
             </div>
-
             <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] p-3">
               {user ? (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 px-1 text-xs">
-                    <UserCircle2 className="h-5 w-5 text-[#0D9488]" />
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-[#0F172A]">{user.name}</p>
-                      <p className="truncate text-[10px] text-[#64748B] uppercase">{user.role}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleLogout();
-                      setMenuOpen(false);
-                    }}
-                    className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155]"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Sign out
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleLogout();
+                    setMenuOpen(false);
+                  }}
+                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign out ({user.name})
+                </button>
               ) : (
                 <button
                   type="button"
@@ -286,40 +340,30 @@ export default function App() {
                     setMenuOpen(false);
                     setAuthModalOpen(true);
                   }}
-                  className="min-h-[42px] w-full rounded-xl bg-[#0E1F2E] text-xs font-semibold text-white"
+                  className="h-10 w-full rounded-xl bg-[#0F172A] text-xs font-semibold text-white"
                 >
                   Sign in / Create account
                 </button>
               )}
-              <p className="mt-2.5 text-center text-[10px] text-[#94A3B8]">
-                Simulated T20 fixtures & outcomes
-              </p>
             </div>
           </aside>
         </div>
       )}
 
-      {/* Main content */}
-      <main className="mx-auto max-w-6xl space-y-4 px-3 pt-3 sm:px-4 sm:pt-4">
+      {/* Main app-shell workspace: fills exact remaining height — zero page sprawl! */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 min-h-0 flex-col gap-2.5 overflow-hidden px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
         {loading && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E2E8F0] bg-white py-16 text-center shadow-xs">
-            <Loader2 className="h-7 w-7 animate-spin text-[#0D9488]" />
+          <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-[#E2E8F0] bg-white text-center shadow-xs">
+            <Loader2 className="h-7 w-7 animate-spin text-[#059669]" />
             <p className="mt-3 text-sm font-medium text-[#475569]">Connecting to live match…</p>
           </div>
         )}
 
         {!loading && error && !match && (
-          <div
-            role="alert"
-            className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-12 text-center"
-          >
+          <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 text-center">
             <AlertTriangle className="h-8 w-8 text-[#DC2626]" />
             <p className="text-sm font-semibold text-[#991B1B]">{error}</p>
-            <button
-              type="button"
-              onClick={manualReload}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0E1F2E] px-4 text-xs font-semibold text-white"
-            >
+            <button type="button" onClick={manualReload} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white">
               <RefreshCw className="h-3.5 w-3.5" />
               Retry
             </button>
@@ -329,20 +373,9 @@ export default function App() {
         {match && (
           <>
             {connStatus === 'offline' && (
-              <div
-                role="status"
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-2 text-xs text-[#92400E]"
-              >
-                <span>
-                  <strong>Offline mode:</strong> Showing cached scorecard — scores may be stale until connectivity returns.
-                </span>
-                <button
-                  type="button"
-                  onClick={manualReload}
-                  className="shrink-0 font-bold underline"
-                >
-                  Retry
-                </button>
+              <div role="status" className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-[#FCD34D] bg-[#FFFBEB] px-3 py-1.5 text-[11px] text-[#92400E]">
+                <span><strong>Offline:</strong> Cached scorecard (may be stale).</span>
+                <button type="button" onClick={manualReload} className="font-bold underline">Retry</button>
               </div>
             )}
 
@@ -357,136 +390,90 @@ export default function App() {
               simulating={simulating}
             />
 
-            {activeTab === 'live' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-                {/* Primary column: clean, unobstructed Ball-by-Ball Commentary */}
-                <div className="space-y-3 lg:col-span-8">
-                  {/* Slim 1-line prediction teaser on mobile/tablet only — opens dedicated Predict view */}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTab('predict')}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 text-left text-xs transition hover:bg-[#CCFBF1]/60 lg:hidden"
-                  >
-                    <span className="inline-flex items-center gap-2 font-semibold text-[#0F766E]">
-                      <Target className="h-4 w-4 shrink-0" />
-                      <span>
-                        Predict Innings {match.currentInnings}, Over{' '}
-                        {Math.min(
-                          20,
-                          match.currentOver +
-                            (match.lockedOverKey >= match.currentInnings * 100 + match.currentOver ? 1 : 0),
-                        )}{' '}
-                        runs
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-bold text-[#0D9488]">Play →</span>
-                  </button>
-
-                  <CommentaryFeed balls={currentMatchBalls} summaries={summaries} limit={30} />
-                </div>
-
-                {/* Desktop-only single-focus engagement rail (switches cleanly — never stacks!) */}
-                <aside
-                  aria-label="Live interaction panel"
-                  className="hidden lg:sticky lg:top-[104px] lg:col-span-4 lg:block"
-                >
-                  <div className="mb-2.5 grid grid-cols-3 rounded-xl border border-[#E2E8F0] bg-white p-1 shadow-xs">
-                    {[
-                      { id: 'predict', label: 'Predict', Icon: Target },
-                      { id: 'chat', label: 'Chat', Icon: MessageSquare },
-                      { id: 'ask', label: 'Ask AI', Icon: Sparkles },
-                    ].map(({ id, label, Icon }) => {
-                      const active = railTab === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => setRailTab(id)}
-                          className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-                            active
-                              ? 'bg-[#0E1F2E] text-white'
-                              : 'text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
-                          }`}
-                        >
-                          <Icon className="h-3.5 w-3.5" />
-                          {label}
-                        </button>
-                      );
-                    })}
+            {/* Active panel fills exact remaining viewport height */}
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {activeTab === 'live' && (
+                <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-12">
+                  {/* Scrollable commentary column */}
+                  <div className="flex h-full min-h-0 flex-col lg:col-span-8">
+                    <CommentaryFeed balls={currentMatchBalls} summaries={summaries} limit={60} />
                   </div>
 
-                  {railTab === 'predict' && (
-                    <PredictionsPanel
-                      match={match}
-                      user={user}
-                      onRequireAuth={() => setAuthModalOpen(true)}
-                      compact
-                    />
-                  )}
-                  {railTab === 'chat' && (
-                    <ChatPanel
-                      matchId="demo"
-                      messages={chatMessages}
-                      setMessages={setChatMessages}
-                      user={user}
-                      onRequireAuth={() => setAuthModalOpen(true)}
-                    />
-                  )}
-                  {railTab === 'ask' && <AskAiPanel matchId="demo" />}
-                </aside>
-              </div>
-            )}
+                  {/* Desktop single-focus rail: switcher + full-height panel (zero scrolling needed!) */}
+                  <aside aria-label="Live interaction panel" className="hidden h-full min-h-0 flex-col gap-2 lg:col-span-4 lg:flex">
+                    <div className="grid shrink-0 grid-cols-3 rounded-xl border border-[#E2E8F0] bg-white p-1 shadow-xs">
+                      {[
+                        { id: 'predict', label: 'Predict', Icon: Target },
+                        { id: 'chat', label: 'Chat', Icon: MessageSquare },
+                        { id: 'ask', label: 'Ask AI', Icon: Sparkles },
+                      ].map(({ id, label, Icon }) => {
+                        const active = railTab === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setRailTab(id)}
+                            className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+                              active ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-            {activeTab === 'scorecard' && <ScorecardView match={match} />}
-
-            {activeTab === 'predict' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <div className="lg:col-span-7">
-                  <PredictionsPanel
-                    match={match}
-                    user={user}
-                    onRequireAuth={() => setAuthModalOpen(true)}
-                  />
+                    <div className="flex-1 min-h-0 overflow-hidden">
+                      {railTab === 'predict' && (
+                        <PredictionsPanel match={match} user={user} onRequireAuth={() => setAuthModalOpen(true)} refreshKey={predictionVersion} />
+                      )}
+                      {railTab === 'chat' && (
+                        <ChatPanel matchId="demo" messages={chatMessages} setMessages={setChatMessages} user={user} onRequireAuth={() => setAuthModalOpen(true)} />
+                      )}
+                      {railTab === 'ask' && <AskAiPanel matchId="demo" />}
+                    </div>
+                  </aside>
                 </div>
-                <div className="lg:col-span-5">
-                  <LeaderboardView leaderboard={leaderboard} user={user} />
+              )}
+
+              {activeTab === 'scorecard' && <ScorecardView match={match} />}
+
+              {activeTab === 'predict' && (
+                <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-12">
+                  <div className="h-full min-h-0 lg:col-span-7">
+                    <PredictionsPanel match={match} user={user} onRequireAuth={() => setAuthModalOpen(true)} refreshKey={predictionVersion} />
+                  </div>
+                  <div className="hidden h-full min-h-0 lg:col-span-5 lg:block">
+                    <LeaderboardView leaderboard={leaderboard} user={user} />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {activeTab === 'leaderboard' && (
-              <LeaderboardView leaderboard={leaderboard} user={user} />
-            )}
+              {activeTab === 'leaderboard' && <LeaderboardView leaderboard={leaderboard} user={user} />}
 
-            {activeTab === 'chat' && (
-              <div className="mx-auto max-w-2xl">
-                <ChatPanel
-                  matchId="demo"
-                  messages={chatMessages}
-                  setMessages={setChatMessages}
-                  user={user}
-                  onRequireAuth={() => setAuthModalOpen(true)}
-                />
-              </div>
-            )}
+              {activeTab === 'chat' && (
+                <div className="mx-auto h-full min-h-0 max-w-2xl">
+                  <ChatPanel matchId="demo" messages={chatMessages} setMessages={setChatMessages} user={user} onRequireAuth={() => setAuthModalOpen(true)} />
+                </div>
+              )}
 
-            {activeTab === 'ask' && (
-              <div className="mx-auto max-w-2xl">
-                <AskAiPanel matchId="demo" />
-              </div>
-            )}
+              {activeTab === 'ask' && (
+                <div className="mx-auto h-full min-h-0 max-w-2xl">
+                  <AskAiPanel matchId="demo" />
+                </div>
+              )}
 
-            {activeTab === 'analytics' && (
-              <AnalyticsHistoryView match={match} balls={currentMatchBalls} history={history} />
-            )}
+              {activeTab === 'analytics' && <AnalyticsHistoryView match={match} balls={currentMatchBalls} history={history} />}
+            </div>
           </>
         )}
       </main>
 
-      {/* Clean mobile bottom tab bar */}
+      {/* Pinned mobile bottom navigation bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
+        className="flex shrink-0 items-center justify-around border-t border-[#E2E8F0] bg-white px-1 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] md:hidden"
       >
         {BOTTOM_TABS.map(({ id, label, Icon }) => {
           const active = activeTab === id;
@@ -494,9 +481,9 @@ export default function App() {
             <button
               key={id}
               type="button"
-              onClick={() => setActiveTab(id)}
-              className={`flex min-w-[56px] flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
-                active ? 'text-[#0D9488]' : 'text-[#64748B]'
+              onClick={() => handleSelectTab(id)}
+              className={`flex min-w-[54px] flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                active ? 'text-[#059669]' : 'text-[#64748B]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -506,15 +493,8 @@ export default function App() {
         })}
       </nav>
 
-      <footer className="mx-auto mt-10 hidden max-w-6xl px-4 text-center text-[11px] text-[#64748B] md:block">
-        Krikbuzz Live · India AI Open 2026 Round 2 · Fixtures, squads, attributes, probabilities & outcomes are simulated.
-      </footer>
-
-      <AuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={handleAuthSuccess}
-      />
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} onSuccess={handleAuthSuccess} />
     </div>
   );
 }

@@ -23,37 +23,27 @@ export default function AnalyticsHistoryView({ match, balls, history = [] }) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="app-scroll h-full min-h-0 space-y-3 overflow-y-auto pr-0.5">
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#0F172A]">
-            <BarChart3 className="h-4 w-4 text-[#0D9488]" />
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#0F172A]">
+            <BarChart3 className="h-4 w-4 text-[#059669]" />
             Over-by-over runs
           </h3>
           <span className="text-[11px] text-[#64748B]">Cycle #{match?.matchCycle ?? '—'}</span>
         </div>
 
         {chartData.length === 0 ? (
-          <div className="py-10 text-center text-xs text-[#64748B]">
-            Chart updates live as overs are bowled.
-          </div>
+          <div className="py-8 text-center text-xs text-[#64748B]">Chart updates live as overs are bowled.</div>
         ) : (
-          <div className="h-56 w-full">
+          <div className="h-48 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                 <XAxis dataKey="label" tick={{ fill: '#64748B', fontSize: 10 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fill: '#64748B', fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0E1F2E',
-                    border: 'none',
-                    borderRadius: '10px',
-                    fontSize: '12px',
-                    color: '#FFFFFF',
-                  }}
-                />
-                <Bar dataKey="runs" fill="#0D9488" radius={[6, 6, 0, 0]} name="Runs" />
+                <Tooltip contentStyle={{ backgroundColor: '#0F172A', border: 'none', borderRadius: '10px', fontSize: '12px', color: '#FFFFFF' }} />
+                <Bar dataKey="runs" fill="#059669" radius={[6, 6, 0, 0]} name="Runs" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -61,8 +51,8 @@ export default function AnalyticsHistoryView({ match, balls, history = [] }) {
       </div>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#0F172A]">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h3 className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#0F172A]">
             <History className="h-4 w-4 text-[#2563EB]" />
             Completed matches
           </h3>
@@ -70,33 +60,22 @@ export default function AnalyticsHistoryView({ match, balls, history = [] }) {
         </div>
 
         {history.length === 0 ? (
-          <div className="py-8 text-center text-xs text-[#64748B]">
+          <div className="py-6 text-center text-xs text-[#64748B]">
             Completed fixtures appear here automatically (~10 min per match).
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {history.map((r) => (
-              <article
-                key={r.matchCycle}
-                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
-              >
+              <article key={r.matchCycle} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#0F172A]">
-                    Cycle #{r.matchCycle} · {r.fixtureCode}
-                  </span>
-                  <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]">
-                    Simulated
-                  </span>
+                  <span className="font-bold text-[#0F172A]">Cycle #{r.matchCycle} · {r.fixtureCode}</span>
+                  <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]">Simulated</span>
                 </div>
-                <div className="mt-2 space-y-1 text-[#334155] tabular-nums">
-                  <p>
-                    {r.innings1.battingTeam}: <strong>{r.innings1.runs}/{r.innings1.wickets}</strong> ({r.innings1.overs})
-                  </p>
-                  <p>
-                    {r.innings2.battingTeam}: <strong>{r.innings2.runs}/{r.innings2.wickets}</strong> ({r.innings2.overs})
-                  </p>
+                <div className="mt-1.5 space-y-0.5 text-[#334155] tabular-nums">
+                  <p>{r.innings1.battingTeam}: <strong>{r.innings1.runs}/{r.innings1.wickets}</strong> ({r.innings1.overs})</p>
+                  <p>{r.innings2.battingTeam}: <strong>{r.innings2.runs}/{r.innings2.wickets}</strong> ({r.innings2.overs})</p>
                 </div>
-                <p className="mt-2 inline-flex items-center gap-1.5 font-semibold text-[#059669]">
+                <p className="mt-1.5 inline-flex items-center gap-1 font-semibold text-[#059669]">
                   <Trophy className="h-3.5 w-3.5" />
                   {r.marginText}
                 </p>

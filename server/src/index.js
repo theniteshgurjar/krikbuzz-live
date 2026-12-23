@@ -129,6 +129,13 @@ async function bootstrap() {
               innings,
             });
           }
+          if (settled.outcomes?.length > 0) {
+            await eventBus.publish(ball.matchId, {
+              type: 'prediction_result',
+              matchId: ball.matchId,
+              outcomes: settled.outcomes,
+            });
+          }
           if (settled.settledCount > 0 || settled.voidedCount > 0 || voidedFuture > 0) {
             const lb = await getLeaderboard(ball.matchId);
             await eventBus.publish(ball.matchId, {

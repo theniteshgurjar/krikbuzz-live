@@ -6,15 +6,18 @@
 }
 
 @layer base {
-  html {
+  html,
+  body,
+  #root {
+    height: 100%;
     font-family: var(--font-sans);
-    background-color: #F3F5F8;
+    background-color: #F4F6FA;
     color: #0F172A;
     -webkit-tap-highlight-color: transparent;
   }
 
   :focus-visible {
-    outline: 2px solid #0D9488;
+    outline: 2px solid #059669;
     outline-offset: 2px;
   }
 }
@@ -27,13 +30,35 @@
   font-family: var(--font-display);
 }
 
-/* Hide scrollbars cleanly on mobile horizontal strips */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Crisp thin internal scrollbars for commentary, chat, scorecard & tables */
+.app-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.app-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.app-scroll::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+.app-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.hero-surface {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.22), transparent 46%),
+    radial-gradient(circle at 12% 100%, rgba(37, 99, 235, 0.16), transparent 50%),
+    linear-gradient(135deg, #0B1220 0%, #111C30 55%, #0F2334 100%);
 }
 
 @keyframes pulse-live {

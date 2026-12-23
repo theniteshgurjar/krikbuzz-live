@@ -29,7 +29,7 @@ export function createMatchController({ simulatorService }) {
         matchCycle: match.matchCycle,
       })
         .sort({ seq: -1 })
-        .limit(24)
+        .limit(120)
         .lean();
 
       return res.status(200).json({

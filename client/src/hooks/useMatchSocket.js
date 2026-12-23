@@ -17,7 +17,7 @@ function buildWsUrl(matchId, since) {
  *   3. Detects seq gaps (`seq > lastSeq + 1`) and runs catch-up replay automatically.
  *   4. Reconnects with exponential backoff passing `since=<lastSeq>`.
  */
-export function useMatchSocket(matchId = 'demo') {
+export function useMatchSocket(matchId = 'demo', { currentUserId = null, onNotify = null } = {}) {
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
@@ -30,6 +30,7 @@ export function useMatchSocket(matchId = 'demo') {
   const [lastSeq, setLastSeq] = useState(0);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
   const [announcement, setAnnouncement] = useState('');
+  const [predictionVersion, setPredictionVersion] = useState(0);
 
   const lastSeqRef = useRef(0);
   const matchCycleRef = useRef(null);
@@ -38,6 +39,27 @@ export function useMatchSocket(matchId = 'demo') {
   const attemptRef = useRef(0);
   const refreshingRef = useRef(false);
   const unmountedRef = useRef(false);
+  const currentUserIdRef = useRef(currentUserId);
+  const onNotifyRef = useRef(onNotify);
+  const notifiedKeysRef = useRef(new Set());
+
+  useEffect(() => {
+    currentUserIdRef.current = currentUserId;
+  }, [currentUserId]);
+
+  useEffect(() => {
+    onNotifyRef.current = onNotify;
+  }, [onNotify]);
+
+  const emitToastOnce = useCallback((dedupKey, toast) => {
+    if (notifiedKeysRef.current.has(dedupKey)) return;
+    notifiedKeysRef.current.add(dedupKey);
+    if (notifiedKeysRef.current.size > 300) {
+      const first = notifiedKeysRef.current.values().next().value;
+      notifiedKeysRef.current.delete(first);
+    }
+    onNotifyRef.current?.(toast);
+  }, []);
 
   const persistCursor = (seq) => {
     lastSeqRef.current = seq;
@@ -109,11 +131,19 @@ export function useMatchSocket(matchId = 'demo') {
         return [...prev, ball].slice(-180);
       });
 
-      // Polite, throttled ARIA announcements: only major events (wickets, not dot balls!)
+      // Polite, throttled ARIA announcements + dramatic wicket notification toast & optional Push!
       if (ball.isWicket) {
+        const dismissalLabel = ball.dismissal?.text || 'dismissed';
+        const scoreStr = `${ball.scoreAfter.runs}/${ball.scoreAfter.wickets}`;
         setAnnouncement(
-          `Wicket! ${ball.batterName} out (${ball.dismissal?.text || 'dismissed'}). Score ${ball.scoreAfter.runs} for ${ball.scoreAfter.wickets}.`,
+          `Wicket! ${ball.batterName} out (${dismissalLabel}). Score ${scoreStr}.`,
         );
+        emitToastOnce(`wicket:${ball.matchCycle}:${ball.seq}`, {
+          kind: 'wicket',
+          title: 'Wicket!',
+          message: `${ball.batterName} ${dismissalLabel} — Score ${scoreStr} (${ball.scoreAfter.overs} ov)`,
+          push: true,
+        });
       }
 
       // Sync full scorecard & stats from server snapshot cleanly.
@@ -169,6 +199,39 @@ export function useMatchSocket(matchId = 'demo') {
           });
         } else if (msg.type === 'leaderboard' && Array.isArray(msg.leaderboard)) {
           setLeaderboard(msg.leaderboard);
+        } else if (msg.type === 'prediction_result' && Array.isArray(msg.outcomes)) {
+          setPredictionVersion((v) => v + 1);
+          const myId = currentUserIdRef.current;
+          if (!myId) return;
+          for (const out of msg.outcomes) {
+            if (out.userId !== myId) continue;
+            const key = `pred:${out.matchCycle}:${out.innings}:${out.over}`;
+            if (out.status === 'VOID') {
+              emitToastOnce(key, {
+                kind: 'void',
+                title: `Over ${out.over} Voided`,
+                message: `Innings ${out.innings}, Over ${out.over} ended early — no penalty applied.`,
+              });
+            } else if (out.pointsAwarded === 10) {
+              emitToastOnce(key, {
+                kind: 'win',
+                title: 'Bullseye! You Won +10 pts',
+                message: `Inn ${out.innings}, Ov ${out.over} finished at ${out.actualRuns} runs (${out.actualBucket}) — exact pick!`,
+              });
+            } else if (out.pointsAwarded === 3) {
+              emitToastOnce(key, {
+                kind: 'close',
+                title: 'So Close! +3 pts',
+                message: `Inn ${out.innings}, Ov ${out.over} finished at ${out.actualRuns} runs (picked ${out.bucket}, actual ${out.actualBucket}).`,
+              });
+            } else {
+              emitToastOnce(key, {
+                kind: 'miss',
+                title: 'Not This Time · 0 pts',
+                message: `Inn ${out.innings}, Ov ${out.over} finished at ${out.actualRuns} runs (${out.actualBucket}), your pick was ${out.bucket}. Try the next over!`,
+              });
+            }
+          }
         } else if (msg.type === 'innings_summary') {
           setSummaries((prev) => {
             if (matchCycleRef.current !== null && msg.matchCycle !== matchCycleRef.current) {
@@ -278,6 +341,7 @@ export function useMatchSocket(matchId = 'demo') {
     lastSeq,
     lastUpdatedAt,
     announcement,
+    predictionVersion,
     manualReload,
     refreshMatchDetail,
   };

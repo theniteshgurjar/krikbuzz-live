@@ -110,11 +110,52 @@ export function createAiWorker({
     return claimed;
   }
 
+  async function writeFallbackForJobs(jobs, lastError = 'fallback') {
+    for (const job of jobs) {
+      const fallbackText = buildFallbackCommentary(job.payload);
+      await Ball.updateOne(
+        { matchId: job.matchId, seq: job.seq },
+        { $set: { commentary: fallbackText, commentarySource: 'fallback' } },
+      );
+      await AiJob.updateOne(
+        { _id: job._id },
+        { $set: { status: 'DONE', lastError } },
+      );
+      stats.fallbackCommentaryCount += 1;
+      if (typeof onCommentaryReady === 'function') {
+        onCommentaryReady(job.matchId, {
+          type: 'commentary',
+          matchId: job.matchId,
+          seq: job.seq,
+          matchCycle: job.matchCycle,
+          commentary: fallbackText,
+          source: 'fallback',
+        });
+      }
+    }
+  }
+
+  async function recoverStuckJobs() {
+    const staleBefore = new Date(Date.now() - 45000);
+    await AiJob.updateMany(
+      { status: 'PROCESSING', lockedAt: { $lt: staleBefore } },
+      { $set: { status: 'PENDING', nextRunAt: new Date() } },
+    );
+  }
+
   async function processCommentaryBatch() {
-    // Hard RPM pacer applies only when LLM commentary calls are eligible (not during cooldown fallback).
-    const inCooldown = Date.now() < commentaryCooldownUntil;
+    await recoverStuckJobs();
+
+    // Circuit breaker open: drain ALL pending jobs immediately to tagged fallback (no RPM wait!).
+    if (Date.now() < commentaryCooldownUntil) {
+      const jobs = await claimJobs('COMMENTARY', 50);
+      if (jobs.length === 0) return 0;
+      await writeFallbackForJobs(jobs, 'quota_cooldown_fallback');
+      return jobs.length;
+    }
+
+    // Hard RPM pacer applies only when LLM commentary calls are eligible.
     if (
-      !inCooldown &&
       aiProvider?.isEnabled &&
       minCommentaryIntervalMs > 0 &&
       lastCommentaryCallAt > 0 &&
@@ -123,65 +164,17 @@ export function createAiWorker({
       return 0;
     }
 
-    // Collapse stale backlog older than 3 batches to fallback FIRST so live commentary stays fresh.
+    // Collapse stale backlog older than 2 batches to fallback FIRST so live commentary stays fresh.
     if (aiProvider?.isEnabled) {
       const backlogCount = await AiJob.countDocuments({ type: 'COMMENTARY', status: 'PENDING' });
-      if (backlogCount > batchSize * 3) {
-        const staleJobs = await claimJobs('COMMENTARY', Math.min(20, backlogCount - batchSize));
-        for (const stale of staleJobs) {
-          const fallbackText = buildFallbackCommentary(stale.payload);
-          await Ball.updateOne(
-            { matchId: stale.matchId, seq: stale.seq },
-            { $set: { commentary: fallbackText, commentarySource: 'fallback' } },
-          );
-          await AiJob.updateOne(
-            { _id: stale._id },
-            { $set: { status: 'DONE', lastError: 'stale_backlog_fallback' } },
-          );
-          stats.fallbackCommentaryCount += 1;
-          if (typeof onCommentaryReady === 'function') {
-            onCommentaryReady(stale.matchId, {
-              type: 'commentary',
-              matchId: stale.matchId,
-              seq: stale.seq,
-              matchCycle: stale.matchCycle,
-              commentary: fallbackText,
-              source: 'fallback',
-            });
-          }
-        }
+      if (backlogCount > batchSize * 2) {
+        const staleJobs = await claimJobs('COMMENTARY', Math.min(50, backlogCount - batchSize));
+        await writeFallbackForJobs(staleJobs, 'stale_backlog_fallback');
       }
     }
 
     const jobs = await claimJobs('COMMENTARY', batchSize);
     if (jobs.length === 0) return 0;
-
-    // Circuit breaker open: degrade straight to tagged fallback without hitting LLM quota.
-    if (Date.now() < commentaryCooldownUntil) {
-      for (const job of jobs) {
-        const fallbackText = buildFallbackCommentary(job.payload);
-        await Ball.updateOne(
-          { matchId: job.matchId, seq: job.seq },
-          { $set: { commentary: fallbackText, commentarySource: 'fallback' } },
-        );
-        await AiJob.updateOne(
-          { _id: job._id },
-          { $set: { status: 'DONE', lastError: 'quota_cooldown_fallback' } },
-        );
-        stats.fallbackCommentaryCount += 1;
-        if (typeof onCommentaryReady === 'function') {
-          onCommentaryReady(job.matchId, {
-            type: 'commentary',
-            matchId: job.matchId,
-            seq: job.seq,
-            matchCycle: job.matchCycle,
-            commentary: fallbackText,
-            source: 'fallback',
-          });
-        }
-      }
-      return jobs.length;
-    }
 
     if (aiProvider?.isEnabled) {
       lastCommentaryCallAt = Date.now();
@@ -199,28 +192,7 @@ export function createAiWorker({
           { cooldownMs: quotaCooldownMs, err: err.message },
           'Commentary hit LLM quota/429; pausing LLM commentary briefly to protect interactive Chat & Ask quotas',
         );
-        for (const job of jobs) {
-          const fallbackText = buildFallbackCommentary(job.payload);
-          await Ball.updateOne(
-            { matchId: job.matchId, seq: job.seq },
-            { $set: { commentary: fallbackText, commentarySource: 'fallback' } },
-          );
-          await AiJob.updateOne(
-            { _id: job._id },
-            { $set: { status: 'DONE', lastError: err.message } },
-          );
-          stats.fallbackCommentaryCount += 1;
-          if (typeof onCommentaryReady === 'function') {
-            onCommentaryReady(job.matchId, {
-              type: 'commentary',
-              matchId: job.matchId,
-              seq: job.seq,
-              matchCycle: job.matchCycle,
-              commentary: fallbackText,
-              source: 'fallback',
-            });
-          }
-        }
+        await writeFallbackForJobs(jobs, err.message);
         return jobs.length;
       }
 
